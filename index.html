@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>深海クラゲ水槽（多様種・捕食者生態系）</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    background-color: #02060e;
+    color: #8bb8d6;
+    font-family: "Courier New", Consolas, monospace;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  #ui {
+    position: fixed; z-index: 100; bottom: 16px; left: 20px; right: 20px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; font-size: 13px; line-height: 1.5;
+  }
+  .panel {
+    background: rgba(4, 12, 24, 0.65);
+    border: 1px solid rgba(100, 170, 220, 0.25);
+    padding: 10px 14px; border-radius: 6px;
+  }
+  .controls { pointer-events: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  button {
+    pointer-events: auto; background: #102844; color: #a8d8f8;
+    border: 1px solid #4a90c2; padding: 6px 12px; border-radius: 4px;
+    font-family: inherit; font-size: 12px; cursor: pointer; transition: all 0.15s;
+  }
+  button:hover { background: #1e4673; border-color: #7cd4ff; color: #fff; }
+  button.active { background: #23648e; border-color: #9ae6ff; color: #fff; }
+  .hint { opacity: 0.75; font-size: 11px; margin-top: 4px; }
+  .alert { color: #ff7b7b; font-weight: bold; margin-left: 8px; }
+</style>
+</head>
+<body>
+
+<canvas id="tank"></canvas>
+
+<div id="ui">
+  <div class="panel">
+    <div id="stats">読み込み中...</div>
+    <div class="hint">クリック: エサをまく ／ ドラッグ: 水流をつくる（捕食者も押し流せます）</div>
+  </div>
+  <div class="controls">
+    <button id="btn-spawn" type="button">+ クラゲを放流</button>
+    <button id="btn-feed" type="button">エサを大量投下</button>
+    <button id="btn-sound" type="button">音: OFF</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('tank');
+  const ctx = canvas.getContext('2d');
+  const statsEl = document.getElementById('stats');
+  const btnSpawn = document.getElementById('btn-spawn');
+  const btnFeed = document.getElementById('btn-feed');
+  const btnSound = document.getElementById('btn-sound');
+
+  let width = 0, height = 0;
+  let audioCtx = null, soundEnabled = false;
+  const SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+
+  function playTone(freq, dur, vol, type = 'sine') {
+    if (!soundEnabled || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur + 0.05);
+    } catch (e) {}
+  }
+  const playEatSound = () => playTone(SCALE[Math.floor(Math.random() * SCALE.length)], 0.9, 0.03);
+  const playBirthSound = () => {
+    const i = Math.floor(Math.random() * (SCALE.length - 2));
+    playTone(SCALE[i], 1.6, 0.035);
+    setTimeout(() => playTone(SCALE[i + 2], 1.8, 0.03), 120);
+  };
+  const playHuntSound = () => {
+    playTone(110, 1.4, 0.05, 'triangle');
+    playTone(146.83, 1.6, 0.04, 'sine');
+  };
+
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const angleDiff = (target, current) => Math.atan2(Math.sin(target - current), Math.cos(target - current));
+
+  function resize() {
+    width = window.innerWidth || 800;
+    height = window.innerHeight || 600;
+    canvas.width = width;
+    canvas.height = height;
+  }
+
+  const jellies = [], planktons = [], bubbles = [], ripples = [], predators = [];
+  let maxGeneration = 1, eatenCount = 0;
+
+  function pickRandomSpecies() {
+    const r = Math.random();
+    if (r < 0.35) return 'moon';
+    if (r < 0.60) return 'ribbon';
+    if (r < 0.80) return 'spotted';
+    return 'comb';
+  }
+
+  class Plankton {
+    constructor(x, y) {
+      this.x = x; this.y = y;
+      this.vx = rand(-8, 8); this.vy = rand(-8, 8);
+      this.phase = rand(0, Math.PI * 2);
+      this.hue = Math.round(rand(150, 210));
+      this.size = rand(1.5, 3.2);
+      this.life = rand(25, 50);
+    }
+    update(dt, time) {
+      this.life -= dt;
+      this.vx += Math.sin(time * 1.5 + this.phase) * 6 * dt;
+      this.vy += Math.cos(time * 1.2 + this.phase) * 6 * dt;
+      this.vx *= 0.96; this.vy *= 0.96;
+      this.x += this.vx * dt; this.y += this.vy * dt;
+      if (this.x < 10) this.vx += 15 * dt;
+      if (this.x > width - 10) this.vx -= 15 * dt;
+      if (this.y < 10) this.vy += 15 * dt;
+      if (this.y > height - 10) this.vy -= 15 * dt;
+    }
+    draw(time) {
+      const a = (0.4 + 0.45 * Math.sin(time * 4 + this.phase)) * Math.min(1, this.life / 3);
+      const r = this.size * 3.5;
+      const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
+      g.addColorStop(0, 'hsla(' + this.hue + ', 95%, 80%, ' + a + ')');
+      g.addColorStop(1, 'hsla(' + this.hue + ', 95%, 60%, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  class Bubble {
+    constructor(x, y) {
+      this.x = x !== undefined ? x : rand(0, width);
+      this.y = y !== undefined ? y : height + 10;
+      this.vy = rand(-40, -18);
+      this.r = rand(1.5, 4);
+      this.wobble = rand(0, Math.PI * 2);
+    }
+    update(dt, time) {
+      this.y += this.vy * dt;
+      this.x += Math.sin(time * 3 + this.wobble) * 12 * dt;
+    }
+    draw() {
+      ctx.strokeStyle = 'rgba(130, 200, 255, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  class Ripple {
+    constructor(x, y, color = '100, 190, 255') {
+      this.x = x; this.y = y; this.r = 4; this.life = 1.0; this.color = color;
+    }
+    update(dt) { this.r += 80 * dt; this.life -= 1.3 * dt; }
+    draw() {
+      ctx.strokeStyle = 'rgba(' + this.color + ', ' + (this.life * 0.4) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // --- クラゲ（4種） ---
+  class Jellyfish {
+    constructor(x, y, dna, instant) {
+      this.x = x; this.y = y;
+      this.vx = rand(-4, 4); this.vy = rand(-8, -2);
+      this.angle = -Math.PI / 2 + rand(-0.45, 0.45);
+      this.angVel = 0;
+
+      if (dna) {
+        this.dna = {
+          species: dna.species,
+          hue: Math.round((dna.hue + rand(-22, 22) + 360) % 360),
+          radius: clamp(dna.radius + rand(-4, 4), 18, 56),
+          tentacleCount: dna.tentacleCount,
+          tentacleNodes: dna.tentacleNodes,
+          pulseSpeed: clamp(dna.pulseSpeed + rand(-0.2, 0.2), 1.2, 3.0),
+          generation: dna.generation + 1
+        };
+      } else {
+        const sp = pickRandomSpecies();
+        if (sp === 'moon') {
+          this.dna = {
+            species: 'moon', hue: Math.round(rand(180, 290)), radius: rand(28, 48),
+            tentacleCount: Math.floor(rand(6, 9)), tentacleNodes: Math.floor(rand(9, 13)),
+            pulseSpeed: rand(1.5, 2.2), generation: 1
+          };
+        } else if (sp === 'ribbon') {
+          this.dna = {
+            species: 'ribbon', hue: Math.round(rand(315, 395) % 360), radius: rand(26, 44),
+            tentacleCount: Math.floor(rand(8, 12)), tentacleNodes: Math.floor(rand(18, 25)),
+            pulseSpeed: rand(1.2, 1.8), generation: 1
+          };
+        } else if (sp === 'spotted') {
+          this.dna = {
+            species: 'spotted', hue: Math.round(rand(35, 195)), radius: rand(22, 36),
+            tentacleCount: Math.floor(rand(4, 7)), tentacleNodes: Math.floor(rand(6, 10)),
+            pulseSpeed: rand(2.1, 2.8), generation: 1
+          };
+        } else { // comb (クシクラゲ)
+          this.dna = {
+            species: 'comb', hue: Math.round(rand(165, 240)), radius: rand(22, 34),
+            tentacleCount: 2, tentacleNodes: Math.floor(rand(16, 22)),
+            pulseSpeed: rand(1.3, 1.9), generation: 1
+          };
+        }
+      }
+      if (this.dna.generation > maxGeneration) maxGeneration = this.dna.generation;
+
+      // タコクラゲ用の水玉模様位置を固定生成
+      this.spots = [];
+      if (this.dna.species === 'spotted') {
+        for (let i = 0; i < 9; i++) {
+          this.spots.push({
+            lx: rand(-0.62, 0.62),
+            ly: rand(-0.85, -0.22),
+            r: rand(0.07, 0.14)
+          });
+        }
+      }
+
+      this.phase = rand(0, Math.PI * 2);
+      this.energy = 0;
+      this.glow = instant ? 1.0 : 0;
+      this.age = instant ? 2.0 : 0;
+      this.maxAge = rand(105, 180);
+
+      this.tentacles = [];
+      for (let t = 0; t < this.dna.tentacleCount; t++) {
+        const nodes = [];
+        for (let n = 0; n < this.dna.tentacleNodes; n++) nodes.push({ x: this.x, y: this.y + n * 8 });
+        this.tentacles.push(nodes);
+      }
+
+      this.oralArms = [];
+      const oralCount = this.dna.species === 'comb' ? 0 : (this.dna.species === 'ribbon' ? 4 : 3);
+      const oralLen = this.dna.species === 'ribbon' ? 14 : Math.floor(this.dna.tentacleNodes * 0.65);
+      for (let o = 0; o < oralCount; o++) {
+        const nodes = [];
+        for (let n = 0; n < oralLen; n++) nodes.push({ x: this.x, y: this.y + n * 7 });
+        this.oralArms.push(nodes);
+      }
+    }
+
+    update(dt, time) {
+      this.age += dt;
+      this.glow = Math.max(0, this.glow - dt * 1.5);
+
+      const cycle = time * this.dna.pulseSpeed + this.phase;
+      const contraction = 0.5 + 0.5 * Math.sin(cycle - 0.3 * Math.sin(cycle));
+      const thrust = this.dna.species === 'comb' ? 0.45 : Math.max(0, Math.cos(cycle));
+
+      // --- 緩慢な方向転換 ---
+      let turnTorque = Math.sin(time * 0.22 + this.phase) * 0.14;
+      turnTorque += angleDiff(-Math.PI / 2, this.angle) * 0.09;
+
+      // 捕食者が近くにいたらゆっくり逃げる
+      for (const pred of predators) {
+        const dx = this.x - pred.x, dy = this.y - pred.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 220) {
+          const away = Math.atan2(dy, dx);
+          turnTorque += angleDiff(away, this.angle) * (1 - d / 220) * 0.75;
+        }
+      }
+
+      // 近くのエサへゆるやかに向きを変える
+      let nearest = null, minDist = 230;
+      for (const p of planktons) {
+        const d = Math.hypot(p.x - this.x, p.y - this.y);
+        if (d < minDist) { minDist = d; nearest = p; }
+      }
+      if (nearest) {
+        const fa = Math.atan2(nearest.y - this.y, nearest.x - this.x);
+        turnTorque += angleDiff(fa, this.angle) * 0.30;
+      }
+
+      // 他のクラゲとの反発＆並走
+      for (const other of jellies) {
+        if (other === this) continue;
+        const dx = this.x - other.x, dy = this.y - other.y;
+        const d = Math.hypot(dx, dy) || 0.001;
+        const avoidDist = (this.dna.radius + other.dna.radius) * 1.55;
+        const alignDist = avoidDist * 1.85;
+
+        if (d < avoidDist) {
+          const overlap = 1 - d / avoidDist;
+          const push = overlap * 46 * dt;
+          this.vx += (dx / d) * push;
+          this.vy += (dy / d) * push;
+          turnTorque += angleDiff(Math.atan2(dy, dx), this.angle) * overlap * 0.48;
+        } else if (d < alignDist) {
+          const alignFactor = 1 - (d - avoidDist) / (alignDist - avoidDist);
+          turnTorque += angleDiff(other.angle, this.angle) * alignFactor * 0.22;
+        }
+      }
+
+      // 壁回避
+      const margin = 110;
+      if (this.x < margin || this.x > width - margin || this.y < margin || this.y > height - margin) {
+        const ca = Math.atan2(height * 0.48 - this.y, width * 0.5 - this.x);
+        if (this.x < 30) this.vx += 20 * dt;
+        if (this.x > width - 30) this.vx -= 20 * dt;
+        if (this.y < 30) this.vy += 20 * dt;
+        if (this.y > height - 30) this.vy -= 20 * dt;
+        turnTorque += angleDiff(ca, this.angle) * 0.72;
+      }
+
+      this.angVel += turnTorque * dt;
+      this.angVel *= Math.pow(0.16, dt);
+      const MAX_ANG_VEL = 0.50;
+      this.angVel = clamp(this.angVel, -MAX_ANG_VEL, MAX_ANG_VEL);
+      this.angle += this.angVel * dt;
+
+      // 推進
+      const force = thrust * (28 + this.dna.radius * 0.42);
+      this.vx += Math.cos(this.angle) * force * dt;
+      this.vy += Math.sin(this.angle) * force * dt + 3.8 * dt;
+      this.vx += Math.sin(time * 0.35 + this.y * 0.008) * 3.5 * dt;
+
+      const drag = Math.pow(0.28, dt);
+      this.vx *= drag; this.vy *= drag;
+      this.x += this.vx * dt; this.y += this.vy * dt;
+
+      // 種別の形状伸縮
+      if (this.dna.species === 'ribbon') {
+        this.curRx = this.dna.radius * (1.22 - 0.30 * contraction);
+        this.curRy = this.dna.radius * (0.48 + 0.20 * contraction);
+      } else if (this.dna.species === 'spotted') {
+        this.curRx = this.dna.radius * (0.95 - 0.25 * contraction);
+        this.curRy = this.dna.radius * (0.85 + 0.25 * contraction);
+      } else if (this.dna.species === 'comb') {
+        this.curRx = this.dna.radius * (0.58 - 0.06 * Math.sin(time * 2 + this.phase));
+        this.curRy = this.dna.radius * (1.15 + 0.06 * Math.sin(time * 2 + this.phase));
+      } else {
+        this.curRx = this.dna.radius * (1.08 - 0.28 * contraction);
+        this.curRy = this.dna.radius * (0.62 + 0.24 * contraction);
+      }
+
+      // 触手・口腕の物理更新
+      const cosA = Math.cos(this.angle + Math.PI / 2);
+      const sinA = Math.sin(this.angle + Math.PI / 2);
+
+      const updateChain = (chains, spreadRatio, segLen, waveAmp) => {
+        for (let c = 0; c < chains.length; c++) {
+          const nodes = chains[c];
+          const tRatio = chains.length === 1 ? 0 : (c / (chains.length - 1)) * 2 - 1;
+          const lx = tRatio * this.curRx * spreadRatio;
+          const ly = this.dna.species === 'comb' ? this.curRy * 0.65 : this.curRy * 0.15;
+          nodes[0].x = this.x + lx * cosA - ly * sinA;
+          nodes[0].y = this.y + lx * sinA + ly * cosA;
+          for (let i = 1; i < nodes.length; i++) {
+            const prev = nodes[i - 1], cur = nodes[i];
+            cur.y += 13 * dt;
+            cur.x += Math.sin(time * 2.1 + i * 0.42 + c + this.phase) * waveAmp * dt;
+            const dx = cur.x - prev.x, dy = cur.y - prev.y;
+            const dist = Math.hypot(dx, dy) || 0.001;
+            cur.x = prev.x + (dx / dist) * segLen;
+            cur.y = prev.y + (dy / dist) * segLen;
+          }
+        }
+      };
+
+      const tSegLen = this.dna.species === 'ribbon' ? 9.5 : (this.dna.species === 'spotted' ? 6.5 : 8.5);
+      updateChain(this.tentacles, this.dna.species === 'comb' ? 0.5 : 0.82, tSegLen, 16);
+      updateChain(this.oralArms, 0.28, 7.5, 11);
+
+      // エサ摂食
+      for (let i = planktons.length - 1; i >= 0; i--) {
+        const p = planktons[i];
+        if (Math.hypot(p.x - this.x, p.y - this.y) < this.dna.radius * 0.9) {
+          planktons.splice(i, 1);
+          this.energy += 1; this.glow = 1.0; eatenCount++;
+          playEatSound();
+          if (this.energy >= 5) {
+            this.energy = 0;
+            if (jellies.length < 15) {
+              const child = new Jellyfish(this.x + rand(-25, 25), this.y + rand(15, 35), this.dna, false);
+              jellies.push(child);
+              playBirthSound();
+              for (let b = 0; b < 5; b++) bubbles.push(new Bubble(child.x + rand(-15, 15), child.y + rand(-10, 10)));
+            }
+          }
+        }
+      }
+    }
+
+    draw(time) {
+      const fadeIn = Math.min(1, this.age / 2.0);
+      const fadeOut = Math.min(1, Math.max(0, (this.maxAge - this.age) / 4.0));
+      const a = fadeIn * fadeOut;
+      if (a <= 0.02) return;
+
+      const h = this.dna.hue;
+      const h2 = (h + 30) % 360;
+      const lum = Math.round(62 + this.glow * 25);
+
+      // 触手・口腕の描画
+      const drawSmoothTentacles = (chains, baseWidth, alphaScale, hueVal) => {
+        for (let c = 0; c < chains.length; c++) {
+          const nodes = chains[c];
+          ctx.beginPath();
+          ctx.moveTo(nodes[0].x, nodes[0].y);
+          for (let i = 1; i < nodes.length - 1; i++) {
+            const xc = (nodes[i].x + nodes[i + 1].x) * 0.5;
+            const yc = (nodes[i].y + nodes[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(nodes[i].x, nodes[i].y, xc, yc);
+          }
+          const last = nodes[nodes.length - 1];
+          ctx.lineTo(last.x, last.y);
+
+          const grad = ctx.createLinearGradient(nodes[0].x, nodes[0].y, last.x, last.y);
+          grad.addColorStop(0, 'hsla(' + hueVal + ', 90%, ' + lum + '%, ' + (a * alphaScale) + ')');
+          grad.addColorStop(1, 'hsla(' + hueVal + ', 90%, ' + lum + '%, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = baseWidth;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      };
+
+      const tWidth = this.dna.species === 'spotted' ? 2.2 : (this.dna.species === 'comb' ? 0.9 : 1.3);
+      drawSmoothTentacles(this.tentacles, tWidth, 0.55, h);
+      if (this.oralArms.length > 0) {
+        drawSmoothTentacles(this.oralArms, this.dna.species === 'ribbon' ? 4.0 : 3.0, 0.35, h2);
+      }
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.angle + Math.PI / 2);
+      const rx = this.curRx, ry = this.curRy;
+
+      if (this.dna.species === 'comb') {
+        // --- クシクラゲ（透明な卵型ボディ＋虹色に流れる櫛板列） ---
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        const bodyGrad = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, ry);
+        bodyGrad.addColorStop(0, 'hsla(' + h + ', 80%, 75%, ' + (a * 0.14) + ')');
+        bodyGrad.addColorStop(0.8, 'hsla(' + h + ', 90%, 65%, ' + (a * 0.28) + ')');
+        bodyGrad.addColorStop(1, 'hsla(' + h2 + ', 95%, 80%, ' + (a * 0.55) + ')');
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+        ctx.strokeStyle = 'hsla(' + h + ', 95%, 78%, ' + (a * 0.5) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // 虹色の光の波が流れる4本のライン
+        const rows = [-0.65, -0.25, 0.25, 0.65];
+        for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+          const xScale = rows[rIdx];
+          for (let s = -0.8; s <= 0.8; s += 0.16) {
+            const py = s * ry * 0.92;
+            const px = xScale * rx * Math.sqrt(Math.max(0, 1 - s * s));
+            const rainbowHue = Math.round((time * 140 + s * 180 + rIdx * 40) % 360);
+            const pulse = 0.4 + 0.6 * Math.max(0, Math.sin(time * 6 - s * 4));
+            ctx.fillStyle = 'hsla(' + rainbowHue + ', 98%, 75%, ' + (a * pulse * 0.85) + ')';
+            ctx.beginPath();
+            ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        // --- ミズ / リボン / タコクラゲ共通の傘ドーム ---
+        ctx.beginPath();
+        ctx.moveTo(-rx, 0);
+        ctx.bezierCurveTo(-rx, -ry * 1.38, rx, -ry * 1.38, rx, 0);
+        const waveCount = this.dna.species === 'ribbon' ? 10 : 6;
+        const waveDepth = this.dna.species === 'ribbon' ? 4.0 : 2.5;
+        for (let i = waveCount - 1; i >= 0; i--) {
+          const x1 = -rx + (2 * rx * (i + 0.5)) / waveCount;
+          const x2 = -rx + (2 * rx * i) / waveCount;
+          const yWave = ry * 0.14 + Math.sin(time * 5 + i + this.phase) * waveDepth;
+          ctx.quadraticCurveTo(x1, yWave, x2, 0);
+        }
+        ctx.closePath();
+
+        const bellGrad = ctx.createRadialGradient(0, -ry * 0.35, rx * 0.1, 0, -ry * 0.2, Math.max(rx, ry) * 1.05);
+        bellGrad.addColorStop(0, 'hsla(' + h2 + ', 95%, 80%, ' + (a * (0.12 + this.glow * 0.2)) + ')');
+        bellGrad.addColorStop(0.65, 'hsla(' + h + ', 88%, ' + lum + '%, ' + (a * 0.25) + ')');
+        bellGrad.addColorStop(1, 'hsla(' + h + ', 95%, ' + lum + '%, ' + (a * 0.68) + ')');
+        ctx.fillStyle = bellGrad;
+        ctx.fill();
+
+        ctx.strokeStyle = 'hsla(' + h + ', 95%, 78%, ' + (a * 0.65) + ')';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // 種別の傘模様
+        if (this.dna.species === 'moon') {
+          ctx.fillStyle = 'hsla(' + h2 + ', 95%, 80%, ' + (a * (0.28 + this.glow * 0.3)) + ')';
+          for (let i = 0; i < 4; i++) {
+            const ang = (i / 4) * Math.PI * 2 + 0.4;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(ang) * rx * 0.25, -ry * 0.45 + Math.sin(ang) * ry * 0.16, rx * 0.11, ry * 0.08, ang, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (this.dna.species === 'ribbon') {
+          ctx.strokeStyle = 'hsla(' + h2 + ', 95%, 78%, ' + (a * 0.35) + ')';
+          ctx.lineWidth = 1;
+          for (let i = -3; i <= 3; i++) {
+            ctx.beginPath();
+            ctx.moveTo(0, -ry * 0.92);
+            ctx.quadraticCurveTo(i * rx * 0.16, -ry * 0.45, i * rx * 0.26, 0);
+            ctx.stroke();
+          }
+        } else if (this.dna.species === 'spotted') {
+          ctx.fillStyle = 'hsla(' + h2 + ', 95%, 85%, ' + (a * (0.45 + this.glow * 0.25)) + ')';
+          for (const sp of this.spots) {
+            ctx.beginPath();
+            ctx.arc(sp.lx * rx, sp.ly * ry, sp.r * rx, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
+  // --- 深海の捕食者（S字にくねる光のハンター） ---
+  class Predator {
+    constructor() {
+      const fromLeft = Math.random() < 0.5;
+      this.x = fromLeft ? -60 : width + 60;
+      this.y = rand(height * 0.2, height * 0.8);
+      this.angle = fromLeft ? rand(-0.25, 0.25) : Math.PI + rand(-0.25, 0.25);
+      this.angVel = 0;
+      this.speed = 68;
+      this.hue = Math.round(rand(345, 375) % 360); // 深紅〜赤オレンジ
+      this.age = 0;
+      this.maxHuntTime = 42;
+      this.meals = 0;
+      this.maxMeals = Math.floor(rand(2, 4));
+      this.state = 'hunt'; // 'hunt' or 'leave'
+      this.biteFlash = 0;
+
+      this.spine = [];
+      for (let i = 0; i < 14; i++) {
+        this.spine.push({
+          x: this.x - Math.cos(this.angle) * i * 10,
+          y: this.y - Math.sin(this.angle) * i * 10
+        });
+      }
+    }
+
+    update(dt, time) {
+      this.age += dt;
+      this.biteFlash = Math.max(0, this.biteFlash - dt * 2.5);
+
+      // 終了条件：満腹、時間経過、またはクラゲが2匹以下（保護）
+      if (this.state === 'hunt' && (this.meals >= this.maxMeals || this.age > this.maxHuntTime || jellies.length <= 2)) {
+        this.state = 'leave';
+      }
+
+      let turnTorque = Math.sin(time * 0.8) * 0.2;
+      let targetSpeed = 62;
+
+      if (this.state === 'hunt') {
+        // 一番近いクラゲをターゲットにする
+        let target = null, minDist = 9999;
+        for (const j of jellies) {
+          const d = Math.hypot(j.x - this.x, j.y - this.y);
+          if (d < minDist) { minDist = d; target = j; }
+        }
+        if (target) {
+          const ta = Math.atan2(target.y - this.y, target.x - this.x);
+          turnTorque += angleDiff(ta, this.angle) * 1.4;
+          targetSpeed = minDist < 220 ? 96 : 72; // 獲物に近づくと少し加速
+
+          // 捕食判定
+          if (minDist < target.dna.radius * 0.75 + 14) {
+            const idx = jellies.indexOf(target);
+            if (idx !== -1) {
+              jellies.splice(idx, 1);
+              this.meals++;
+              this.biteFlash = 1.0;
+              ripples.push(new Ripple(target.x, target.y, '255, 90, 90'));
+              for (let k = 0; k < 4; k++) {
+                planktons.push(new Plankton(target.x + rand(-18, 18), target.y + rand(-18, 18)));
+              }
+              playHuntSound();
+            }
+          }
+        }
+        // 壁に当たりすぎないよう内側へ
+        const margin = 70;
+        if (this.x < margin || this.x > width - margin || this.y < margin || this.y > height - margin) {
+          const ca = Math.atan2(height * 0.5 - this.y, width * 0.5 - this.x);
+          turnTorque += angleDiff(ca, this.angle) * 1.1;
+        }
+      } else {
+        // 退散：一番近い左右の画面外へ向かう
+        const exitAngle = this.x < width * 0.5 ? Math.PI : 0;
+        turnTorque += angleDiff(exitAngle, this.angle) * 1.5;
+        targetSpeed = 88;
+      }
+
+      this.angVel += turnTorque * dt;
+      this.angVel *= Math.pow(0.15, dt);
+      this.angVel = clamp(this.angVel, -0.9, 0.9);
+      this.angle += this.angVel * dt;
+
+      this.speed += (targetSpeed - this.speed) * 2.0 * dt;
+      // 泳ぎのうねり（頭のわずかな左右振り）
+      const swimAngle = this.angle + Math.sin(time * 6.5) * 0.14;
+      this.x += Math.cos(swimAngle) * this.speed * dt;
+      this.y += Math.sin(swimAngle) * this.speed * dt;
+
+      // 背骨チェーンの追従
+      this.spine[0].x = this.x;
+      this.spine[0].y = this.y;
+      for (let i = 1; i < this.spine.length; i++) {
+        const prev = this.spine[i - 1], cur = this.spine[i];
+        const dx = cur.x - prev.x, dy = cur.y - prev.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        cur.x = prev.x + (dx / dist) * 10;
+        cur.y = prev.y + (dy / dist) * 10;
+      }
+    }
+
+    isGone() {
+      return this.state === 'leave' && (this.x < -180 || this.x > width + 180 || this.y < -180 || this.y > height + 180);
+    }
+
+    draw(time) {
+      const n = this.spine.length;
+      const leftPts = [], rightPts = [];
+      const widths = [3, 9, 11, 10, 8.5, 7, 6, 5, 4, 3.2, 2.5, 1.8, 1.2, 0.5];
+
+      for (let i = 0; i < n; i++) {
+        const cur = this.spine[i];
+        const ref = i < n - 1 ? this.spine[i + 1] : this.spine[i - 1];
+        const dir = i < n - 1
+          ? Math.atan2(cur.y - ref.y, cur.x - ref.x)
+          : Math.atan2(ref.y - cur.y, ref.x - cur.x);
+        const nx = -Math.sin(dir), ny = Math.cos(dir);
+        const w = widths[i] || 1;
+        leftPts.push({ x: cur.x + nx * w, y: cur.y + ny * w });
+        rightPts.push({ x: cur.x - nx * w, y: cur.y - ny * w });
+      }
+
+      // 胴体パス
+      ctx.beginPath();
+      // 尖った口先
+      const headTipX = this.spine[0].x + Math.cos(this.angle) * 12;
+      const headTipY = this.spine[0].y + Math.sin(this.angle) * 12;
+      ctx.moveTo(headTipX, headTipY);
+      for (let i = 0; i < n; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
+      for (let i = n - 1; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
+      ctx.closePath();
+
+      const lum = Math.round(52 + this.biteFlash * 30);
+      const grad = ctx.createLinearGradient(headTipX, headTipY, this.spine[n - 1].x, this.spine[n - 1].y);
+      grad.addColorStop(0, 'hsla(' + this.hue + ', 95%, ' + (lum + 10) + '%, 0.72)');
+      grad.addColorStop(0.5, 'hsla(' + this.hue + ', 90%, ' + lum + '%, 0.42)');
+      grad.addColorStop(1, 'hsla(' + this.hue + ', 85%, 45%, 0.15)');
+
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = 'hsla(' + this.hue + ', 98%, 70%, 0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // 胸ビレ（3番目の節あたりから左右に伸びる）
+      const finBase = this.spine[2];
+      const finAngle = Math.atan2(this.spine[1].y - finBase.y, this.spine[1].x - finBase.x);
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(finBase.x, finBase.y);
+        const fa = finAngle + side * (2.2 + Math.sin(time * 5) * 0.15);
+        ctx.quadraticCurveTo(
+          finBase.x + Math.cos(fa) * 16, finBase.y + Math.sin(fa) * 16,
+          finBase.x + Math.cos(fa + side * 0.4) * 24, finBase.y + Math.sin(fa + side * 0.4) * 24
+        );
+        ctx.lineTo(this.spine[4].x, this.spine[4].y);
+        ctx.fillStyle = 'hsla(' + this.hue + ', 90%, 60%, 0.28)';
+        ctx.fill();
+      }
+
+      // 光る赤い眼点（2つ）
+      const eyeBase = this.spine[0];
+      const ex = -Math.sin(this.angle), ey = Math.cos(this.angle);
+      ctx.fillStyle = 'rgba(255, 220, 180, 0.95)';
+      for (const side of [-4.2, 4.2]) {
+        ctx.beginPath();
+        ctx.arc(eyeBase.x + ex * side, eyeBase.y + ey * side, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  let isDown = false, moved = false, lastP = { x: 0, y: 0 };
+  canvas.addEventListener('mousedown', e => { isDown = true; moved = false; lastP = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('mousemove', e => {
+    if (!isDown) return;
+    const dx = e.clientX - lastP.x, dy = e.clientY - lastP.y;
+    if (Math.hypot(dx, dy) > 4) {
+      moved = true;
+      for (const j of jellies) {
+        const d = Math.hypot(j.x - e.clientX, j.y - e.clientY);
+        if (d < 160) { j.vx += dx * (1 - d / 160) * 1.8; j.vy += dy * (1 - d / 160) * 1.8; }
+      }
+      for (const p of planktons) {
+        const d = Math.hypot(p.x - e.clientX, p.y - e.clientY);
+        if (d < 140) { p.vx += dx * (1 - d / 140) * 2.5; p.vy += dy * (1 - d / 140) * 2.5; }
+      }
+      // 捕食者も水流で押せる
+      for (const pred of predators) {
+        const d = Math.hypot(pred.x - e.clientX, pred.y - e.clientY);
+        if (d < 180) {
+          const push = (1 - d / 180) * 0.9;
+          pred.x += dx * push; pred.y += dy * push;
+        }
+      }
+      if (Math.random() < 0.35) ripples.push(new Ripple(e.clientX, e.clientY));
+      lastP = { x: e.clientX, y: e.clientY };
+    }
+  });
+  window.addEventListener('mouseup', e => {
+    if (isDown && !moved) {
+      for (let i = 0; i < 6; i++) planktons.push(new Plankton(e.clientX + rand(-25, 25), e.clientY + rand(-25, 25)));
+      ripples.push(new Ripple(e.clientX, e.clientY));
+    }
+    isDown = false;
+  });
+
+  btnSpawn.addEventListener('click', () => {
+    // 3%のごく低い確率で放流に捕食者が紛れ込む（いない場合のみ）
+    if (predators.length === 0 && jellies.length >= 3 && Math.random() < 0.03) {
+      predators.push(new Predator());
+      playHuntSound();
+      return;
+    }
+    if (jellies.length >= 50) jellies.shift();
+    const sx = rand(width * 0.2, width * 0.8), sy = rand(height * 0.2, height * 0.75);
+    jellies.push(new Jellyfish(sx, sy, null, true));
+    ripples.push(new Ripple(sx, sy));
+    for (let b = 0; b < 6; b++) bubbles.push(new Bubble(sx + rand(-20, 20), sy + rand(-10, 10)));
+    playBirthSound();
+  });
+
+  btnFeed.addEventListener('click', () => {
+    for (let i = 0; i < 25; i++) planktons.push(new Plankton(rand(40, width - 40), rand(40, height - 80)));
+  });
+
+  btnSound.addEventListener('click', () => {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    soundEnabled = !soundEnabled;
+    btnSound.textContent = soundEnabled ? '音: ON' : '音: OFF';
+    btnSound.classList.toggle('active', soundEnabled);
+    if (soundEnabled) playBirthSound();
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  for (let i = 0; i < 5; i++) jellies.push(new Jellyfish(rand(width * 0.2, width * 0.8), rand(height * 0.25, height * 0.75), null, true));
+  for (let i = 0; i < 20; i++) planktons.push(new Plankton(rand(30, width - 30), rand(30, height - 30)));
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const time = now / 1000;
+
+    if (Math.random() < 0.08) bubbles.push(new Bubble());
+    if (planktons.length < 16 && Math.random() < 0.04) planktons.push(new Plankton(rand(30, width - 30), rand(30, height - 30)));
+    if (jellies.length < 2) jellies.push(new Jellyfish(rand(width * 0.25, width * 0.75), height + 40, null, false));
+
+    // ごく低い確率（平均60〜90秒に1回程度）で自然発生の捕食者が出現
+    if (predators.length === 0 && jellies.length >= 4 && Math.random() < dt * 0.014) {
+      predators.push(new Predator());
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, '#041022');
+    grad.addColorStop(1, '#010308');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      bubbles[i].update(dt, time);
+      if (bubbles[i].y < -10) bubbles.splice(i, 1); else bubbles[i].draw();
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      ripples[i].update(dt);
+      if (ripples[i].life <= 0) ripples.splice(i, 1); else ripples[i].draw();
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (let i = planktons.length - 1; i >= 0; i--) {
+      planktons[i].update(dt, time);
+      if (planktons[i].life <= 0) planktons.splice(i, 1); else planktons[i].draw(time);
+    }
+
+    for (let i = jellies.length - 1; i >= 0; i--) {
+      const j = jellies[i];
+      j.update(dt, time);
+      if (j.age >= j.maxAge) {
+        for (let k = 0; k < 5; k++) planktons.push(new Plankton(j.x + rand(-20, 20), j.y + rand(-20, 20)));
+        jellies.splice(i, 1);
+      } else {
+        j.draw(time);
+      }
+    }
+
+    for (let i = predators.length - 1; i >= 0; i--) {
+      const p = predators[i];
+      p.update(dt, time);
+      if (p.isGone()) predators.splice(i, 1);
+      else p.draw(time);
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    const predHtml = predators.length > 0 ? '<span class="alert">[!] 深海の捕食者が出現中</span>' : '';
+    statsEl.innerHTML = 'クラゲ: ' + jellies.length + ' | 最高世代: ' + maxGeneration + ' | 食べたエサ: ' + eatenCount + predHtml;
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
