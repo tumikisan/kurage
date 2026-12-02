@@ -1841,9 +1841,25 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4200);
   }
 
+　let lastEffectVerseIdx = -1;
+  let lastEffectAt = 0;
+
   function markVerseRead(verseIdx, sourceLabel = '朗読') {
     if (!hasFullData) return;
     const isNew = save.readMask[verseIdx] === 0;
+    const now = Date.now();
+    const [b, c, v] = VERSES[verseIdx];
+    if (b === save.bookIdx && c === save.chap) {
+      lastReadCursorInChap = verseIdx;
+    }
+
+    // 同じ既読節への連続ヒット（interim/alternativesの連打）を間引く
+    if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
+      return;
+    }
+    lastEffectVerseIdx = verseIdx;
+    lastEffectAt = now;
+
     const oldRead = readCount;
     if (isNew) {
       save.readMask[verseIdx] = 1;
@@ -1854,13 +1870,14 @@
     for (let k = 0; k < (isNew ? 8 : 3); k++) {
       planktons.push(new Plankton(rand(width * 0.2, width * 0.8), rand(height * 0.15, height * 0.65), isNew));
     }
+    if (planktons.length > 100) planktons.splice(0, planktons.length - 100);
 
     if (isNew) {
-      const [b, c, v] = VERSES[verseIdx];
       const oldTen = Math.floor(oldRead / 10);
       const newTen = Math.floor(readCount / 10);
       const oldHun = Math.floor(oldRead / 100);
       const newHun = Math.floor(readCount / 100);
+      // ※ここに元々あった `const [b, c, v] = VERSES[verseIdx];` は上で宣言済みなので削除してOKです
 
       // 1書読了チェック（全節既読になったか）
       let bookJustCompleted = false;
@@ -1988,14 +2005,15 @@
       }
 
       // 通常の文字一致で外れても、「次の1〜2節」かつ「ひらがな成分が6文字以上」なら骨格で救済
-      const isNextExpected = expectedPos >= 0 && idxInChap >= expectedPos && idxInChap <= expectedPos + 2;
-      if (!isHit && isNextExpected && item.kanaLen >= 6) {
+      const isExpected0 = expectedPos >= 0 && idxInChap === expectedPos;
+      const isExpected1 = expectedPos >= 0 && idxInChap === expectedPos + 1;
+      if (!isHit && (isExpected0 || isExpected1) && item.kanaLen >= 6) {
         const skelWin = spokenSkel.slice(-Math.max(30, Math.floor(item.skel.length * 2.2) + 16));
         if (skelWin.includes(item.skel)) {
           isHit = true;
-        } else if (skelWin.length >= Math.floor(item.skel.length * 0.6)) {
+        } else if (skelWin.length >= Math.floor(item.skel.length * 0.65)) {
           const skelCov = calcBigramCoverage(item.skel, skelWin);
-          if (skelCov >= 0.72) isHit = true;
+          if (skelCov >= (isExpected0 ? 0.72 : 0.84)) isHit = true;
         }
       }
 
@@ -2136,13 +2154,15 @@
   })();
 
   selBook.addEventListener('change', () => {
-    save.bookIdx = Number(selBook.value); save.chap = 1;
-    populateChapters(); renderVerses(false); saveState();
-  });
-  selChap.addEventListener('change', () => {
-    save.chap = Number(selChap.value);
-    renderVerses(false); saveState();
-  });
+  save.bookIdx = Number(selBook.value); save.chap = 1;
+  lastReadCursorInChap = -1; speechFinalBuf = ''; speechInterimBuf = '';
+  populateChapters(); renderVerses(false); saveState();
+});
+selChap.addEventListener('change', () => {
+  save.chap = Number(selChap.value);
+  lastReadCursorInChap = -1; speechFinalBuf = ''; speechInterimBuf = '';
+  renderVerses(false); saveState();
+});
 
   document.getElementById('btn-bible').addEventListener('click', () => drawer.classList.toggle('open'));
   document.getElementById('btn-close-bible').addEventListener('click', () => drawer.classList.remove('open'));
@@ -2283,12 +2303,17 @@
     r.interimResults = true;
     r.maxAlternatives = 5; // 変換候補を最大5つ受け取る
 
+  let lastErrorType = null;
+
     r.onstart = () => {
+      if (r !== rec) return;
       isRecognizing = true;
+      lastErrorType = null;
       lastSessionTime = Date.now();
     };
 
     r.onresult = (event) => {
+      if (r !== rec) return;
       lastSessionTime = Date.now();
       const now = Date.now();
       if (now - lastSpeechAt > 20000) {
@@ -2332,31 +2357,32 @@
       }
     };
 
-    r.onerror = (e) => {
+ r.onerror = (e) => {
+      if (r !== rec) return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         showToast('マイクが許可されませんでした（https:// または localhost でご利用ください）');
         micActive = false;
         isRecognizing = false;
+        rec = null;
         updateMicBtn();
         return;
       }
-      // no-speech / aborted / network 等は再生成して復旧する
+      lastErrorType = e.error;
       isRecognizing = false;
-      if (micActive) {
-        rec = null; // インスタンスを破棄して次回新規生成
-        scheduleMicRestart(e.error === 'no-speech' ? 200 : 600);
-      }
     };
 
     r.onend = () => {
+      if (r !== rec) return;
       isRecognizing = false;
       if (speechInterimBuf.trim()) {
         speechFinalBuf = (speechFinalBuf + normalizeText(speechInterimBuf)).slice(-240);
         speechInterimBuf = '';
         matchSpokenText(speechFinalBuf);
       }
+      rec = null; // ここで破棄して次回必ず新規生成する
       if (micActive) {
-        scheduleMicRestart(isIOS ? 300 : 120);
+        const delay = lastErrorType && lastErrorType !== 'no-speech' ? 600 : (isIOS ? 300 : 120);
+        scheduleMicRestart(delay);
       }
     };
 
@@ -2493,6 +2519,7 @@
     unlockAudio();
     for (let i = 0; i < 20; i++) planktons.push(new Plankton(rand(40, width - 40), rand(40, height * 0.7)));
     save.dirt = Math.max(0, save.dirt - 0.03);
+	  if (planktons.length > 100) planktons.splice(0, planktons.length - 100);
     document.getElementById('care-msg').textContent = 'エサをまきました！クラゲたちが集まってきます';
     updateUI(false);
   });
