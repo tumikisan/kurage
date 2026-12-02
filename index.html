@@ -483,14 +483,34 @@
 
   function normalizeText(str) {
     return str
-      .replace(/[「」『』（）()、。，．,.!！?？\s\u3000・･]/g, '')
+      .replace(/[「」『』（）()、。，．,.!！?？\s\u3000・･―‐－—\-＊*＋+；;：:’‘“”"'´`]/g, '')
       .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
       .replace(/[\u30a1-\u30f6]/g, s => String.fromCharCode(s.charCodeAt(0) - 0x60))
-      .replace(/神/g, 'かみ').replace(/主/g, 'しゅ').replace(/天/g, 'てん').replace(/地/g, 'ち')
-      .replace(/光/g, 'ひかり').replace(/闇/g, 'やみ').replace(/水/g, 'みず').replace(/人/g, 'ひと')
-      .replace(/初めに/g, 'はじめに').replace(/始めに/g, 'はじめに')
-      .replace(/創造/g, 'そうぞう').replace(/想像/g, 'そうぞう')
-      .replace(/言った/g, 'いった').replace(/見た/g, 'みた').replace(/造った/g, 'つくった');
+      .replace(/(?:う゛|ゔ)ぁ/g, 'ば').replace(/(?:う゛|ゔ)ぃ/g, 'び')
+      .replace(/(?:う゛|ゔ)ぇ/g, 'べ').replace(/(?:う゛|ゔ)ぉ/g, 'ぼ')
+      .replace(/う゛|ゔ/g, 'ぶ')
+      .replace(/初めに|始めに/g, 'はじめに')
+      .replace(/創造|想像/g, 'そうぞう')
+      .replace(/全て/g, 'すべて')
+      .replace(/人々/g, 'ひとびと')
+      .replace(/[造作創]っ/g, 'つくっ').replace(/[造作創]ら/g, 'つくら')
+      .replace(/[造作創]り/g, 'つくり').replace(/[造作創]る/g, 'つくる')
+      .replace(/[言云]っ/g, 'いっ').replace(/[言云]わ/g, 'いわ')
+      .replace(/[言云]い/g, 'いい').replace(/[言云]う/g, 'いう')
+      .replace(/見た/g, 'みた').replace(/見て/g, 'みて').replace(/見る/g, 'みる')
+      .replace(/[聞聴]いた/g, 'きいた').replace(/[聞聴]き/g, 'きき').replace(/[聞聴]く/g, 'きく')
+      .replace(/神([はがをのにともへや])/g, 'かみ$1')
+      .replace(/主([はがをのにともへや])/g, 'しゅ$1')
+      .replace(/人([はがをのにともへや])/g, 'ひと$1')
+      .replace(/天([はがをのにともへや])/g, 'てん$1')
+      .replace(/地([はがをのにともへや])/g, 'ち$1')
+      .replace(/光([はがをのにともへや])/g, 'ひかり$1')
+      .replace(/闇([はがをのにともへや])/g, 'やみ$1')
+      .replace(/水([はがをのにともへや])/g, 'みず$1')
+      .replace(/事([はがをのにともへや])/g, 'こと$1')
+      .replace(/物([はがをのにともへや])/g, 'もの$1')
+      .replace(/時([はがをのにともへや])/g, 'とき$1')
+      .replace(/所([はがをのにともへや])/g, 'ところ$1');
   }
 
   function applyBibleData(customBooks, customVerses) {
@@ -1911,38 +1931,73 @@
     }
   }
 
+// 発話中の連続バッファ（息継ぎ・言い直し対策）
+  let speechFinalBuf = '';
+  let speechInterimBuf = '';
+  let lastSpeechAt = 0;
+
+  function calcBigramCoverage(target, windowText) {
+    const len = target.length;
+    if (len < 2 || windowText.length < 2) return 0;
+    const winMap = new Map();
+    for (let i = 0; i < windowText.length - 1; i++) {
+      const bg = windowText.slice(i, i + 2);
+      winMap.set(bg, (winMap.get(bg) || 0) + 1);
+    }
+    let hit = 0;
+    const total = len - 1;
+    for (let i = 0; i < total; i++) {
+      const bg = target.slice(i, i + 2);
+      const cnt = winMap.get(bg) || 0;
+      if (cnt > 0) {
+        hit++;
+        winMap.set(bg, cnt - 1);
+      }
+    }
+    return hit / total;
+  }
+
   function matchSpokenText(rawSpoken) {
     if (!hasFullData) return;
     const spoken = normalizeText(rawSpoken);
-    if (spoken.length < 4) return;
+    if (spoken.length < 3) return;
 
     const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
     let matchedCount = 0;
+
     for (const item of curList) {
-      if (item.norm.length < 4) continue;
-      if (spoken.includes(item.norm) || (spoken.length >= 8 && item.norm.includes(spoken))) {
+      const target = item.norm;
+      if (target.length < 3) continue;
+
+      // 直近の発話ウィンドウ（節の長さの約2.2倍＋余白）だけを切り出して判定
+      const winLen = Math.max(36, Math.floor(target.length * 2.2) + 24);
+      const win = spoken.slice(-winLen);
+
+      if (win.includes(target)) {
         markVerseRead(item.idx, 'マイク朗読');
         matchedCount++;
-      } else {
-        let hit = 0;
-        const step = Math.max(1, Math.floor(item.norm.length / 10));
-        let total = 0;
-        for (let i = 0; i <= item.norm.length - 3; i += step) {
-          total++;
-          if (spoken.includes(item.norm.slice(i, i + 3))) hit++;
-        }
-        if (total > 0 && hit / total >= 0.52 && spoken.length >= Math.min(10, item.norm.length * 0.5)) {
-          markVerseRead(item.idx, 'マイク朗読');
-          matchedCount++;
-        }
+        continue;
+      }
+
+      // 言い直し・漢字変換ズレを許容する2-gram一致率
+      const minSpoken = Math.min(8, Math.max(4, Math.floor(target.length * 0.55)));
+      if (win.length < minSpoken) continue;
+
+      const cov = calcBigramCoverage(target, win);
+      const threshold = target.length <= 12 ? 0.60 : (target.length <= 28 ? 0.52 : 0.46);
+      if (cov >= threshold) {
+        markVerseRead(item.idx, 'マイク朗読');
+        matchedCount++;
       }
     }
     if (matchedCount > 0) return;
 
-    if (spoken.length >= 10) {
+    // 他の章にいる場合のフォールバック（誤爆防止のため末尾長め＆厳しめ判定）
+    if (spoken.length >= 12) {
+      const tail = spoken.slice(-140);
       for (const [, list] of chapterMap) {
         for (const item of list) {
-          if (item.norm.length >= 10 && (spoken.includes(item.norm.slice(0, 12)) || spoken.includes(item.norm))) {
+          if (item.norm.length >= 10 && tail.includes(item.norm)) {
             markVerseRead(item.idx, 'マイク朗読');
             return;
           }
@@ -2185,56 +2240,147 @@
   manualInput.addEventListener('keydown', e => { if (e.key === 'Enter') runManual(); });
 
   // === マイク音声認識 ===
+// === マイク音声認識（自動復旧・バッファ付き） ===
   const btnMic = document.getElementById('btn-mic');
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, micActive = false;
+  let rec = null;
+  let micActive = false;
+  let isRecognizing = false;
+  let restartTimer = null;
+  let lastSessionTime = 0;
 
-  if (SpeechRec) {
-    rec = new SpeechRec();
-    rec.lang = 'ja-JP';
-    rec.continuous = !isIOS;
-    rec.interimResults = true;
+  function scheduleMicRestart(delayMs) {
+    if (!micActive) return;
+    clearTimeout(restartTimer);
+    restartTimer = setTimeout(() => {
+      if (micActive && !isRecognizing) {
+        startRecognizer(false);
+      }
+    }, delayMs);
+  }
 
-    rec.onresult = (event) => {
+  function createRecognizer() {
+    if (!SpeechRec) return null;
+    const r = new SpeechRec();
+    r.lang = 'ja-JP';
+    r.continuous = !isIOS;
+    r.interimResults = true;
+
+    r.onstart = () => {
+      isRecognizing = true;
+      lastSessionTime = Date.now();
+    };
+
+    r.onresult = (event) => {
+      lastSessionTime = Date.now();
+      const now = Date.now();
+      if (now - lastSpeechAt > 20000) {
+        speechFinalBuf = '';
+      }
+      lastSpeechAt = now;
+
+      let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript;
-        if (transcript.trim()) {
-          showToast(`🎤 ${transcript}`);
-          for (const j of jellies) j.glow = Math.max(j.glow, 0.45);
-          matchSpokenText(transcript);
+        const res = event.results[i];
+        const t = res[0].transcript;
+        if (res.isFinal) {
+          if (t.trim()) {
+            speechFinalBuf = (speechFinalBuf + normalizeText(t)).slice(-240);
+          }
+        } else {
+          interim += t;
         }
       }
+      speechInterimBuf = interim;
+
+      const latestDisplay = interim.trim() || (event.results[event.results.length - 1]?.[0]?.transcript || '').trim();
+      if (latestDisplay) {
+        showToast(`🎤 ${latestDisplay}`);
+        for (const j of jellies) j.glow = Math.max(j.glow, 0.45);
+      }
+
+      const combined = speechFinalBuf + normalizeText(speechInterimBuf);
+      if (combined.length >= 3) {
+        matchSpokenText(combined);
+      }
     };
-    rec.onerror = (e) => {
+
+    r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         showToast('マイクが許可されませんでした（https:// または localhost でご利用ください）');
-        micActive = false; updateMicBtn();
+        micActive = false;
+        isRecognizing = false;
+        updateMicBtn();
+        return;
       }
-    };
-    rec.onend = () => {
+      // no-speech / aborted / network 等は再生成して復旧する
+      isRecognizing = false;
       if (micActive) {
-        setTimeout(() => {
-          if (micActive) try { rec.start(); } catch (e) {}
-        }, isIOS ? 250 : 50);
+        rec = null; // インスタンスを破棄して次回新規生成
+        scheduleMicRestart(e.error === 'no-speech' ? 200 : 600);
       }
     };
+
+    r.onend = () => {
+      isRecognizing = false;
+      if (speechInterimBuf.trim()) {
+        speechFinalBuf = (speechFinalBuf + normalizeText(speechInterimBuf)).slice(-240);
+        speechInterimBuf = '';
+        matchSpokenText(speechFinalBuf);
+      }
+      if (micActive) {
+        scheduleMicRestart(isIOS ? 300 : 120);
+      }
+    };
+
+    return r;
   }
+
+  function startRecognizer(isUserGesture) {
+    if (!SpeechRec || !micActive) return;
+    if (isRecognizing) return;
+    try {
+      if (!rec) rec = createRecognizer();
+      lastSessionTime = Date.now();
+      rec.start();
+      if (isUserGesture) showToast('🎤 マイクに向かって朗読してください');
+    } catch (e) {
+      isRecognizing = false;
+      rec = null;
+      if (micActive) scheduleMicRestart(500);
+    }
+  }
+
+  // 認識がサイレント停止した場合のウォッチドッグ（2.5秒ごとに監視）
+  setInterval(() => {
+    if (!micActive) return;
+    if (!isRecognizing && Date.now() - lastSessionTime > 2000) {
+      rec = null;
+      startRecognizer(false);
+    }
+  }, 2500);
 
   function updateMicBtn() {
     btnMic.textContent = micActive ? '🎤 朗読: ON' : '🎤 朗読: OFF';
     btnMic.classList.toggle('mic-on', micActive);
   }
+
   btnMic.addEventListener('click', () => {
-    if (!rec) {
+    if (!SpeechRec) {
       showToast('この環境では音声認識が使えません（読み上げ・タップ・手動入力をご利用ください）');
       return;
     }
     micActive = !micActive;
+    clearTimeout(restartTimer);
     if (micActive) {
-      try { rec.start(); showToast('🎤 マイクに向かって朗読してください'); }
-      catch (e) { micActive = false; showToast('マイクを開始できませんでした'); }
+      speechFinalBuf = '';
+      speechInterimBuf = '';
+      rec = createRecognizer();
+      startRecognizer(true);
     } else {
-      try { rec.stop(); } catch (e) {}
+      isRecognizing = false;
+      try { if (rec) rec.stop(); } catch (e) {}
+      rec = null;
     }
     updateMicBtn();
   });
