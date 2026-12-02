@@ -282,7 +282,6 @@
     const bytes = new Uint8Array(arrayBuffer);
     const view = new DataView(arrayBuffer);
 
-    // End of Central Directory (0x06054b50) を末尾から探す
     const minOff = Math.max(0, bytes.length - 65557);
     let eocdOff = -1;
     for (let i = bytes.length - 22; i >= minOff; i--) {
@@ -312,7 +311,6 @@
       const fullPath = decoder.decode(nameBytes);
       const baseName = fullPath.split('/').pop().split('\\').pop();
 
-      // nwt_01_Ge_J.txt 〜 nwt_66_Re_J.txt のみ対象
       const m = baseName.match(/^nwt_(\d{2})_([A-Za-z0-9]+)_J\.txt$/i);
       if (m) {
         matchedEntries.push({
@@ -383,9 +381,7 @@
     let maxChap = 0;
     const verses = [];
 
-    // 詩編の巻見出し・アルファベット詩見出し等を除外
     const ignoreLineRe = /^(?:第[１２３４５]巻|（詩編\s*[０-９\d]+‐[０-９\d]+編）|［[^］]+］(?:\s*または\s*［[^］]+］)?)$/;
-    // 本文の章見出し（全角/半角スペースでインデントされた「1 章」「1 編」）
     const chapHeaderRe = /^[　\s]+(\d+)\s*(?:章|編)\s*$/;
 
     for (let i = startLine; i < lines.length; i++) {
@@ -402,7 +398,6 @@
         continue;
       }
 
-      // 1章のみの書で章見出しが省略されていた場合の保険
       if (!inBody && /^[　 ]+1\s+\S/.test(line)) {
         inBody = true;
         curChap = 1;
@@ -424,7 +419,6 @@
         }
       }
 
-      // 詩編の表題など（1節開始前）はスキップ
       if (curVerse === 0 || verses.length === 0) continue;
 
       const rest = trimmed.slice(pos);
@@ -618,7 +612,7 @@
   const jellies = [], planktons = [], bubbles = [], ripples = [], dirtSpecks = [], fish = [];
   const MILESTONES = [
     { rate: 0.00, species: 'moon', hue: 195, name: 'ルミナス（ミズクラゲ）' },
-    { rate: 0.10, species: 'spotted', hue: 34, name: 'ソレイユ（タコクラゲ）' },
+    { rate: 0.10, species: 'spotted', hue: 36, name: 'ソレイユ（タコクラゲ）' },
     { rate: 0.25, species: 'ribbon', hue: 330, name: 'ローザ（リボンクラゲ）' },
     { rate: 0.45, species: 'comb', hue: 175, name: 'プリズム（クシクラゲ）' },
     { rate: 0.65, species: 'moon', hue: 265, name: 'アメジスト（ミズクラゲ）' },
@@ -717,7 +711,7 @@
     constructor(x, y, cfg) {
       this.x = x; this.y = y;
       this.vx = rand(-3, 3); this.vy = rand(-5, -1);
-      this.angle = -Math.PI / 2 + rand(-0.4, 0.4);
+      this.angle = -Math.PI / 2 + rand(-0.32, 0.32);
       this.angVel = 0;
       this.species = cfg.species;
       this.hue = cfg.hue;
@@ -734,42 +728,42 @@
       this.curSkirtY = 0;
 
       // 種ごとの拍動テンポ（回/秒）
-      this.pulseRate = cfg.species === 'spotted' ? 0.64
-                     : (cfg.species === 'ribbon' ? 0.30 : 0.37);
+      this.pulseRate = cfg.species === 'spotted' ? 0.62
+                     : (cfg.species === 'ribbon' ? 0.30 : 0.36);
 
+      // 過減衰Verlet用ノード生成（ox, oy, extVx, extVy を保持して発振を完全に防ぐ）
       const makeChain = (count, nodesLen, step) =>
         Array.from({ length: count }, () =>
-          Array.from({ length: nodesLen }, (_, n) => ({
-            x: x - Math.cos(this.angle) * n * step,
-            y: y - Math.sin(this.angle) * n * step,
-            vx: 0,
-            vy: 0
-          }))
+          Array.from({ length: nodesLen }, (_, n) => {
+            const nx = x - Math.cos(this.angle) * n * step;
+            const ny = y - Math.sin(this.angle) * n * step;
+            return { x: nx, y: ny, ox: nx, oy: ny, extVx: 0, extVy: 0 };
+          })
         );
 
-      // 動画に応じた本数と長さ
+      // 動画に基づいた種別の触手・口腕構成
       if (cfg.species === 'comb') {
+        // 動画4（ウリクラゲ）：触手・口腕なし
         this.tentacles = [];
         this.oralArms = [];
       } else if (cfg.species === 'ribbon') {
-        // 動画1・5：極細で長い多数の触手＋フリル状の長い4本の口腕
-        this.tentacles = makeChain(12, 24, 8);
-        this.oralArms = makeChain(4, 18, 8);
+        // 動画1・5（リボンクラゲ／アカクラゲ系）：極細の長触手＋レース状口腕4本
+        this.tentacles = makeChain(10, 22, 7.5);
+        this.oralArms = makeChain(4, 17, 7.5);
       } else if (cfg.species === 'spotted') {
-        // 動画6：短い繊細触手は少なめ＋カリフラワー状の太い口腕
-        this.tentacles = makeChain(4, 9, 6);
-        this.oralArms = makeChain(6, 10, 6);
+        // 動画6（タコクラゲ）：傘縁の糸触手なし＋カリフラワー状口腕6本
+        this.tentacles = [];
+        this.oralArms = makeChain(6, 9, 5.8);
       } else {
-        // 動画3（ミズクラゲ）：周囲の短い糸触手＋中心の4本の半透明口腕
-        this.tentacles = makeChain(8, 13, 6);
-        this.oralArms = makeChain(4, 11, 6);
+        // 動画3（ミズクラゲ）：長い脚触手はなし（縁はフリンジ描画）＋中央の柔らかい口腕4本
+        this.tentacles = [];
+        this.oralArms = makeChain(4, 12, 6.2);
       }
 
       this.spots = Array.from({ length: 11 }, () => ({
         lx: rand(-0.62, 0.62), ly: rand(-0.82, -0.20), r: rand(0.055, 0.12)
       }));
 
-      // タコクラゲのカリフラワー状口腕の凹凸シード
       this.cauliflowerSeeds = Array.from({ length: 12 }, (_, idx) => ({
         ang: rand(0, Math.PI * 2),
         dist: rand(0.3, 1.0),
@@ -781,11 +775,9 @@
     // 非対称な拍動カーブ（0: 弛緩全開 ～ 1: 最大収縮）
     calcContractionCurve(p) {
       if (p < 0.24) {
-        // 急速収縮（ジェット噴射）
         const t = p / 0.24;
         return 0.5 - 0.5 * Math.cos(t * Math.PI);
       } else if (p < 0.74) {
-        // ゆっくり弛緩（グライド期）
         const t = (p - 0.24) / 0.50;
         return Math.pow(1 - t, 1.7);
       }
@@ -801,37 +793,33 @@
       let thrust = 0;
 
       if (this.species === 'comb') {
-        // 動画4（ウリクラゲ）：拍動せず櫛板の推進で滑らかに滑空
         this.contraction = 0.08 * Math.sin(time * 1.8 + this.phase);
         this.skirtContraction = this.contraction;
         thrust = (0.36 + 0.12 * Math.sin(time * 1.2 + this.phase)) * vitality;
       } else {
         const p = ((time * this.pulseRate * vitality + this.phase) % 1 + 1) % 1;
         this.contraction = this.calcContractionCurve(p);
-        // 傘の縁（スカート）は粘性抵抗でわずかに遅れて動く
         this.skirtContraction = this.calcContractionCurve((p - 0.065 + 1) % 1);
         thrust = (p < 0.26 ? Math.sin((p / 0.26) * Math.PI) : 0) * vitality;
       }
 
-      // 姿勢制御：漂い＋緩やかな復元＋拍動時のわずかな傾き揺らぎ
-      let turnTorque = Math.sin(time * 0.25 + this.phase) * 0.12
-                     + angleDiff(-Math.PI / 2, this.angle) * (this.species === 'comb' ? 0.04 : 0.075);
+      // 姿勢制御（優雅に上・斜め上をベースに旋回）
+      let turnTorque = Math.sin(time * 0.22 + this.phase) * 0.09
+                     + angleDiff(-Math.PI / 2, this.angle) * (this.species === 'comb' ? 0.05 : 0.11);
 
-      if (thrust > 0.2) {
-        turnTorque += Math.sin(time * 3.1 + this.phase * 7) * thrust * 0.26;
+      if (thrust > 0.25) {
+        turnTorque += Math.sin(time * 2.4 + this.phase * 7) * thrust * 0.14;
       }
 
-      // エサへのゆるやかな誘導
       let nearest = null, minDist = 230;
       for (const p of planktons) {
         const d = Math.hypot(p.x - this.x, p.y - this.y);
         if (d < minDist) { minDist = d; nearest = p; }
       }
       if (nearest) {
-        turnTorque += angleDiff(Math.atan2(nearest.y - this.y, nearest.x - this.x), this.angle) * 0.34;
+        turnTorque += angleDiff(Math.atan2(nearest.y - this.y, nearest.x - this.x), this.angle) * 0.30;
       }
 
-      // 他のクラゲとの柔らかい回避
       for (const other of jellies) {
         if (other === this) continue;
         const dx = this.x - other.x, dy = this.y - other.y;
@@ -839,13 +827,12 @@
         const avoidDist = (this.radius + other.radius) * 1.65;
         if (d < avoidDist) {
           const ov = 1 - d / avoidDist;
-          this.vx += (dx / d) * ov * 38 * dt;
-          this.vy += (dy / d) * ov * 38 * dt;
-          turnTorque += angleDiff(Math.atan2(dy, dx), this.angle) * ov * 0.42;
+          this.vx += (dx / d) * ov * 35 * dt;
+          this.vy += (dy / d) * ov * 35 * dt;
+          turnTorque += angleDiff(Math.atan2(dy, dx), this.angle) * ov * 0.38;
         }
       }
 
-      // 水槽の壁際でゆるやかに旋回
       const margin = 95;
       if (this.x < margin || this.x > width - margin || this.y < margin || this.y > height - margin) {
         const ca = Math.atan2(height * 0.46 - this.y, width * 0.5 - this.x);
@@ -853,18 +840,16 @@
         if (this.x > width - 35) this.vx -= 20 * dt;
         if (this.y < 35) this.vy += 20 * dt;
         if (this.y > height - 45) this.vy -= 22 * dt;
-        turnTorque += angleDiff(ca, this.angle) * 0.68;
+        turnTorque += angleDiff(ca, this.angle) * 0.65;
       }
 
-      this.angVel = clamp((this.angVel + turnTorque * dt) * Math.pow(0.18, dt), -0.48, 0.48);
+      this.angVel = clamp((this.angVel + turnTorque * dt) * Math.pow(0.16, dt), -0.42, 0.42);
       this.angle += this.angVel * dt;
 
-      // ジェット推進＋グライド（グライドが伸びるよう流体抵抗を調整）
-      const accelPower = this.species === 'spotted' ? 56 : (this.species === 'comb' ? 28 : 48);
-      const force = thrust * (accelPower + this.radius * 0.55);
-      // わずかな沈降と水中の緩やかな対流
-      const ambientFlowX = Math.sin(time * 0.4 + this.y * 0.006) * 3.5;
-      const sinkY = this.species === 'comb' ? 0.5 : 3.2;
+      const accelPower = this.species === 'spotted' ? 54 : (this.species === 'comb' ? 28 : 46);
+      const force = thrust * (accelPower + this.radius * 0.52);
+      const ambientFlowX = Math.sin(time * 0.4 + this.y * 0.006) * 3.2;
+      const sinkY = this.species === 'comb' ? 0.5 : 3.0;
 
       this.vx += (Math.cos(this.angle) * force + ambientFlowX) * dt;
       this.vy += (Math.sin(this.angle) * force + sinkY) * dt;
@@ -875,7 +860,6 @@
       this.x += this.vx * dt;
       this.y += this.vy * dt;
 
-      // 傘・スカートの変形計算
       const c = this.contraction;
       const sc = this.skirtContraction;
       if (this.species === 'ribbon') {
@@ -894,92 +878,108 @@
         this.curSkirtRx = this.curRx;
         this.curSkirtY = 0;
       } else {
-        // ミズクラゲ：薄く横に広い傘が収縮時にすぼみ、弛緩時に縁が遅れて広がる
         this.curRx = this.radius * (1.14 - 0.28 * c);
         this.curRy = this.radius * (0.52 + 0.26 * c);
         this.curSkirtRx = this.radius * (1.20 - 0.36 * sc);
         this.curSkirtY = (sc - c) * this.radius * 0.25;
       }
 
-      // 物理ベースの触手・口腕シミュレーション
+      // 過減衰粘性Verletモデルによる滑らかな触手・口腕更新
+      const fwdX = Math.cos(this.angle);
+      const fwdY = Math.sin(this.angle);
+      const backX = -fwdX;
+      const backY = -fwdY;
       const cosA = Math.cos(this.angle + Math.PI / 2);
       const sinA = Math.sin(this.angle + Math.PI / 2);
-      const backX = -Math.cos(this.angle);
-      const backY = -Math.sin(this.angle);
       const scaleLen = 0.65 + ((this.radius - 16) / 38) * 0.72;
-      const jetStrength = thrust * (75 + this.radius * 1.1);
+      const jetStrength = thrust * (28 + this.radius * 0.55);
 
-      const updateChain = (chains, spread, segLen, gravity, stiffness, chainDrag) => {
-        const dFactor = Math.pow(chainDrag, dt);
+      const safeDt = Math.max(0.004, dt);
+      const waterFollow = 1 - Math.pow(0.005, dt); // 水流への粘性追従率（発振ゼロ）
+      const extDecay = Math.pow(0.04, dt);
+
+      const updateChain = (chains, spread, segLen, gravity, stiffness) => {
         for (let ch = 0; ch < chains.length; ch++) {
           const nodes = chains[ch];
           const tRatio = chains.length === 1 ? 0 : (ch / (chains.length - 1)) * 2 - 1;
           const lx = tRatio * this.curSkirtRx * spread;
-          const ly = this.curSkirtY * 0.6 + this.curRy * 0.08;
+          const ly = this.curSkirtY * 0.45 + this.curRy * 0.08;
 
           nodes[0].x = this.x + lx * cosA - ly * sinA;
           nodes[0].y = this.y + lx * sinA + ly * cosA;
-          nodes[0].vx = this.vx;
-          nodes[0].vy = this.vy;
+          nodes[0].ox = nodes[0].x;
+          nodes[0].oy = nodes[0].y;
 
           for (let i = 1; i < nodes.length; i++) {
             const prev = nodes[i - 1];
             const cur = nodes[i];
 
-            // 空間と時間による水中のうねり
-            const flowX = Math.sin(time * 1.15 + cur.y * 0.018 + cur.x * 0.009 + ch * 0.6) * 20;
-            const flowY = Math.cos(time * 0.85 + cur.x * 0.015 + ch * 0.4) * 11 + gravity;
+            // 現在の滑らかな移動速度（前フレーム実績）
+            let curVx = (cur.x - cur.ox) / safeDt;
+            let curVy = (cur.y - cur.oy) / safeDt;
+            const spd = Math.hypot(curVx, curVy);
+            if (spd > 160) {
+              curVx *= 160 / spd;
+              curVy *= 160 / spd;
+            }
 
-            // 収縮ジェット流が根元から後方へ押し出す力
-            const jetFade = Math.max(0, 1 - i / (nodes.length * 0.8));
+            // 緩やかで長い波長の水流（不自然な折れ曲がりを防ぐ）
+            const flowX = Math.sin(time * 0.9 + cur.y * 0.009 + cur.x * 0.005 + ch * 0.35 + this.phase) * 7.5;
+            const flowY = Math.cos(time * 0.7 + cur.x * 0.008 + ch * 0.25) * 4.0 + gravity;
+
+            const jetFade = Math.max(0, 1 - i / (nodes.length * 0.85));
             const jx = backX * jetStrength * jetFade;
             const jy = backY * jetStrength * jetFade;
 
-            // 付け根付近のわずかな張り（根元ほど傘の後ろを向く）
-            const stiff = i <= 3 ? ((4 - i) / 3) * stiffness : 0;
+            const stiff = i <= 4 ? ((5 - i) / 4) * stiffness : 0;
             const sx = backX * stiff;
             const sy = backY * stiff;
 
-            cur.vx = (cur.vx + (flowX + jx + sx) * dt) * dFactor;
-            cur.vy = (cur.vy + (flowY + jy + sy) * dt) * dFactor;
-            cur.x += cur.vx * dt;
-            cur.y += cur.vy * dt;
+            const targetVx = flowX + jx + sx + cur.extVx;
+            const targetVy = flowY + jy + sy + cur.extVy;
 
-            // 距離拘束と引っ張り伝播
+            cur.extVx *= extDecay;
+            cur.extVy *= extDecay;
+
+            const nextVx = curVx + (targetVx - curVx) * waterFollow;
+            const nextVy = curVy + (targetVy - curVy) * waterFollow;
+
+            cur.ox = cur.x;
+            cur.oy = cur.y;
+            cur.x += nextVx * safeDt;
+            cur.y += nextVy * safeDt;
+
+            // 傘の進行方向側へのめり込みガード
+            const relX = cur.x - this.x;
+            const relY = cur.y - this.y;
+            const fwdDot = relX * fwdX + relY * fwdY;
+            if (fwdDot > -this.curRy * 0.05 && Math.hypot(relX, relY) < this.curSkirtRx * 1.15) {
+              const push = fwdDot + this.curRy * 0.05;
+              cur.x -= fwdX * push * 0.65;
+              cur.y -= fwdY * push * 0.65;
+            }
+
+            // 距離拘束
             const dx = cur.x - prev.x;
             const dy = cur.y - prev.y;
             const dist = Math.hypot(dx, dy) || 0.001;
             const targetLen = segLen * scaleLen;
-            const nx = prev.x + (dx / dist) * targetLen;
-            const ny = prev.y + (dy / dist) * targetLen;
-
-            if (dt > 0.001) {
-              const pull = 0.38 / Math.max(dt, 0.016);
-              cur.vx += (nx - cur.x) * pull;
-              cur.vy += (ny - cur.y) * pull;
-              const spd = Math.hypot(cur.vx, cur.vy);
-              if (spd > 280) {
-                cur.vx *= 280 / spd;
-                cur.vy *= 280 / spd;
-              }
-            }
-            cur.x = nx;
-            cur.y = ny;
+            cur.x = prev.x + (dx / dist) * targetLen;
+            cur.y = prev.y + (dy / dist) * targetLen;
           }
         }
       };
 
       if (this.tentacles.length) {
-        const tLen = this.species === 'ribbon' ? 10.5 : (this.species === 'spotted' ? 6.0 : 7.5);
-        updateChain(this.tentacles, 0.88, tLen, 6.5, 16, 0.14);
+        updateChain(this.tentacles, 0.86, 8.8, 5.5, 16);
       }
       if (this.oralArms.length) {
-        const oLen = this.species === 'ribbon' ? 10.0 : (this.species === 'spotted' ? 6.8 : 7.2);
-        const oStiff = this.species === 'spotted' ? 38 : 22;
-        updateChain(this.oralArms, this.species === 'spotted' ? 0.36 : 0.26, oLen, 9.0, oStiff, 0.18);
+        const oLen = this.species === 'ribbon' ? 8.6 : (this.species === 'spotted' ? 6.0 : 6.5);
+        const oSpread = this.species === 'spotted' ? 0.28 : 0.16;
+        const oStiff = this.species === 'spotted' ? 32 : 20;
+        updateChain(this.oralArms, oSpread, oLen, 7.0, oStiff);
       }
 
-      // エサの捕食
       for (let i = planktons.length - 1; i >= 0; i--) {
         if (Math.hypot(planktons[i].x - this.x, planktons[i].y - this.y) < this.radius * 0.92) {
           planktons.splice(i, 1);
@@ -994,10 +994,8 @@
       const h = this.hue, h2 = (h + 32) % 360;
       const lum = Math.round((62 - save.dirt * 14) + this.glow * 24);
 
-      // 1. 糸状触手の描画
+      // 1. 糸状触手の描画（リボンクラゲ用）
       if (this.tentacles.length) {
-        const tWidth = this.species === 'ribbon' ? 0.95 : 1.15;
-        const tAlpha = this.species === 'ribbon' ? 0.42 : 0.48;
         for (let c = 0; c < this.tentacles.length; c++) {
           const nodes = this.tentacles[c];
           ctx.beginPath();
@@ -1008,31 +1006,29 @@
           const last = nodes[nodes.length - 1];
           ctx.lineTo(last.x, last.y);
           const g = ctx.createLinearGradient(nodes[0].x, nodes[0].y, last.x, last.y);
-          g.addColorStop(0, `hsla(${h}, 92%, ${lum}%, ${tAlpha})`);
+          g.addColorStop(0, `hsla(${h}, 92%, ${lum}%, 0.42)`);
           g.addColorStop(1, `hsla(${h}, 92%, ${lum}%, 0)`);
           ctx.strokeStyle = g;
-          ctx.lineWidth = tWidth;
+          ctx.lineWidth = 0.9;
           ctx.lineCap = 'round';
           ctx.stroke();
         }
       }
 
-      // 2. 口腕の描画（種ごとに動画の特徴を反映）
+      // 2. 口腕の描画
       if (this.oralArms.length) {
         if (this.species === 'spotted') {
-          // 動画6（タコクラゲ）：カリフラワー状の房の連なり＋先端棒状付属器
           for (let c = 0; c < this.oralArms.length; c++) {
             const nodes = this.oralArms[c];
             const nLen = nodes.length;
-            // 房状の装飾（中盤まで）
             for (let i = 1; i < nLen - 2; i++) {
               const n = nodes[i];
               const baseSize = this.radius * 0.14 * (1 - (i / nLen) * 0.35);
               const seed = this.cauliflowerSeeds[(i + c) % this.cauliflowerSeeds.length];
               for (let k = 0; k < 2; k++) {
-                const ang = seed.ang + k * 2.4 + Math.sin(time * 2 + seed.phase) * 0.25;
-                const ox = Math.cos(ang) * baseSize * 0.75 * seed.dist;
-                const oy = Math.sin(ang) * baseSize * 0.75 * seed.dist;
+                const ang = seed.ang + k * 2.4 + Math.sin(time * 2 + seed.phase) * 0.22;
+                const ox = Math.cos(ang) * baseSize * 0.72 * seed.dist;
+                const oy = Math.sin(ang) * baseSize * 0.72 * seed.dist;
                 const r = Math.max(1.2, baseSize * (0.65 + k * 0.25));
                 ctx.fillStyle = `hsla(${(h + k * 14) % 360}, 92%, ${lum - 4}%, ${0.26 + this.glow * 0.14})`;
                 ctx.beginPath();
@@ -1040,7 +1036,6 @@
                 ctx.fill();
               }
             }
-            // 先端の付属器（滑らかな棒）
             const p0 = nodes[nLen - 3], p1 = nodes[nLen - 2], p2 = nodes[nLen - 1];
             ctx.beginPath();
             ctx.moveTo(p0.x, p0.y);
@@ -1051,8 +1046,7 @@
             ctx.stroke();
           }
         } else {
-          // 動画1・3・5（リボンクラゲ／ミズクラゲ）：フリル・レース状にうねる半透明のリボン口腕
-          const maxRibW = this.species === 'ribbon' ? this.radius * 0.28 : this.radius * 0.20;
+          const maxRibW = this.species === 'ribbon' ? this.radius * 0.28 : this.radius * 0.22;
           for (let c = 0; c < this.oralArms.length; c++) {
             const nodes = this.oralArms[c];
             const leftPts = [];
@@ -1066,7 +1060,7 @@
               const nx = -dy / len, ny = dx / len;
 
               const taper = Math.sin((i / (nodes.length - 1)) * Math.PI * 0.85 + 0.15);
-              const wave = Math.sin(i * 1.25 - time * 3.8 + c * 1.7 + this.phase);
+              const wave = Math.sin(i * 1.1 - time * 3.2 + c * 1.6 + this.phase);
               const wL = maxRibW * taper * (0.55 + 0.45 * wave);
               const wR = maxRibW * taper * (0.55 - 0.45 * wave);
               leftPts.push({ x: cur.x + nx * wL, y: cur.y + ny * wL });
@@ -1087,12 +1081,14 @@
             ctx.fillStyle = rg;
             ctx.fill();
 
-            // リボンの中心筋
             ctx.beginPath();
             ctx.moveTo(nodes[0].x, nodes[0].y);
-            for (let i = 1; i < nodes.length; i++) ctx.lineTo(nodes[i].x, nodes[i].y);
+            for (let i = 1; i < nodes.length - 1; i++) {
+              ctx.quadraticCurveTo(nodes[i].x, nodes[i].y, (nodes[i].x + nodes[i + 1].x) * 0.5, (nodes[i].y + nodes[i + 1].y) * 0.5);
+            }
+            ctx.lineTo(last.x, last.y);
             ctx.strokeStyle = `hsla(${h2}, 95%, ${lum + 10}%, 0.25)`;
-            ctx.lineWidth = 1.2;
+            ctx.lineWidth = 1.1;
             ctx.stroke();
           }
         }
@@ -1116,7 +1112,6 @@
       }
 
       if (this.species === 'comb') {
-        // 動画4（ウリクラゲ）：透き通る楕円ボディ＋8本の虹色櫛板メタクロナルウェーブ
         ctx.beginPath();
         ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
         const bg = ctx.createRadialGradient(0, -ry * 0.15, rx * 0.1, 0, 0, ry);
@@ -1127,7 +1122,6 @@
         ctx.strokeStyle = `hsla(${h}, 95%, 80%, 0.45)`;
         ctx.lineWidth = 1.1; ctx.stroke();
 
-        // 立体的な経線に沿って光が波打つ
         const meridians = [-0.82, -0.52, -0.20, 0.20, 0.52, 0.82];
         for (let mIdx = 0; mIdx < meridians.length; mIdx++) {
           const xScale = meridians[mIdx];
@@ -1146,25 +1140,23 @@
           }
         }
       } else {
-        // ミズクラゲの縁触手フリンジ（動画3）
         if (this.species === 'moon') {
-          const fringeCount = 26;
+          const fringeCount = 30;
           ctx.beginPath();
           for (let i = 0; i <= fringeCount; i++) {
             const t = (i / fringeCount) * 2 - 1;
             const bx = t * srx * 0.98;
-            const by = sy + Math.sin(t * Math.PI * 0.5) * 0; // 縁ベースライン
-            const fLen = this.radius * 0.22 * (0.7 + 0.3 * Math.sin(i * 1.7 + time * 4));
-            const sway = Math.sin(time * 4.5 + i * 0.7 + this.phase) * 3.5 + t * (this.skirtContraction - 0.5) * -5;
+            const by = sy;
+            const fLen = this.radius * 0.28 * (0.72 + 0.28 * Math.sin(i * 1.7 + time * 3.5));
+            const sway = Math.sin(time * 3.8 + i * 0.6 + this.phase) * 2.8 + t * (this.skirtContraction - 0.5) * -4.5;
             ctx.moveTo(bx, by);
-            ctx.quadraticCurveTo(bx + sway * 0.5, by + fLen * 0.5, bx + sway, by + fLen);
+            ctx.quadraticCurveTo(bx + sway * 0.45, by + fLen * 0.5, bx + sway, by + fLen);
           }
-          ctx.strokeStyle = `hsla(${h}, 92%, 82%, ${0.28 + this.glow * 0.2})`;
-          ctx.lineWidth = 0.9;
+          ctx.strokeStyle = `hsla(${h}, 92%, 82%, ${0.30 + this.glow * 0.2})`;
+          ctx.lineWidth = 0.85;
           ctx.stroke();
         }
 
-        // 外傘（スカート遅れを反映した柔らかいドーム）
         ctx.beginPath();
         ctx.moveTo(-srx, sy);
         ctx.bezierCurveTo(-rx * 1.02, -ry * 1.48, rx * 1.02, -ry * 1.48, srx, sy);
@@ -1173,19 +1165,17 @@
         for (let i = wc - 1; i >= 0; i--) {
           const x1 = -srx + (2 * srx * (i + 0.5)) / wc;
           const x2 = -srx + (2 * srx * i) / wc;
-          const waveY = sy + ry * 0.08 + Math.sin(time * 4.5 + i * 1.1 + this.phase) * (this.species === 'spotted' ? 1.8 : 2.8);
+          const waveY = sy + ry * 0.08 + Math.sin(time * 4.2 + i * 1.1 + this.phase) * (this.species === 'spotted' ? 1.8 : 2.6);
           ctx.quadraticCurveTo(x1, waveY, x2, sy);
         }
         ctx.closePath();
 
         const bg = ctx.createRadialGradient(0, -ry * 0.42, rx * 0.08, 0, -ry * 0.25, Math.max(srx, ry) * 1.08);
         if (this.species === 'spotted') {
-          // 動画2・6：厚みのある不透明〜半透明ゼリー感
           bg.addColorStop(0, `hsla(${h2}, 92%, 76%, ${0.28 + this.glow * 0.22})`);
           bg.addColorStop(0.65, `hsla(${h}, 88%, ${lum}%, 0.42)`);
           bg.addColorStop(1, `hsla(${h}, 95%, ${lum - 6}%, 0.72)`);
         } else {
-          // 動画1・3・5：透き通った外傘と光る縁
           bg.addColorStop(0, `hsla(${h2}, 95%, 82%, ${0.10 + this.glow * 0.18})`);
           bg.addColorStop(0.68, `hsla(${h}, 88%, ${lum}%, 0.20)`);
           bg.addColorStop(1, `hsla(${h}, 96%, ${lum + 4}%, 0.62)`);
@@ -1196,7 +1186,6 @@
         ctx.lineWidth = 1.3;
         ctx.stroke();
 
-        // 内傘の立体ライン（奥行き感）
         ctx.beginPath();
         ctx.moveTo(-srx * 0.76, sy * 0.92);
         ctx.bezierCurveTo(-rx * 0.72, -ry * 1.02, rx * 0.72, -ry * 1.02, srx * 0.76, sy * 0.92);
@@ -1204,9 +1193,7 @@
         ctx.lineWidth = 1.0;
         ctx.stroke();
 
-        // 各種特有の模様
         if (this.species === 'moon') {
-          // 動画3：四葉の生殖腺リング
           ctx.strokeStyle = `hsla(${h2}, 95%, 86%, ${0.42 + this.glow * 0.28})`;
           ctx.lineWidth = Math.max(1.4, rx * 0.055);
           for (let i = 0; i < 4; i++) {
@@ -1220,7 +1207,6 @@
             ctx.stroke();
           }
         } else if (this.species === 'spotted') {
-          // 動画6：タコクラゲの水玉模様
           ctx.fillStyle = `hsla(${h2}, 95%, 88%, ${0.50 + this.glow * 0.25})`;
           for (const sp of this.spots) {
             ctx.beginPath();
@@ -1228,14 +1214,13 @@
             ctx.fill();
           }
         } else if (this.species === 'ribbon') {
-          // 動画1（アカクラゲ／シーネットル系）：傘の放射状ライン
           ctx.strokeStyle = `hsla(${h2}, 95%, 82%, ${0.22 + this.glow * 0.2})`;
           ctx.lineWidth = 0.9;
           for (let i = -3; i <= 3; i++) {
             const tx = (i / 3.5) * srx * 0.85;
             ctx.beginPath();
-            ctx.moveTo(0, -ry * 1.02);
-            ctx.quadraticCurveTo(tx * 0.55, -ry * 0.55, tx, sy);
+            ctx.moveTo(0, -ry * 1.04);
+            ctx.quadraticCurveTo(tx * 0.52, -ry * 0.55, tx, sy);
             ctx.stroke();
           }
         }
@@ -1744,15 +1729,14 @@
       for (const j of jellies) {
         const d = Math.hypot(j.x - e.clientX, j.y - e.clientY);
         if (d < 160) { j.vx += dx * (1 - d / 160) * 1.8; j.vy += dy * (1 - d / 160) * 1.8; }
-       // ▼ ここから追記：触手や口腕も水流に流されるようにする
         for (const chainGroup of [j.tentacles, j.oralArms]) {
           for (const nodes of chainGroup) {
             for (let k = 1; k < nodes.length; k++) {
               const nd = Math.hypot(nodes[k].x - e.clientX, nodes[k].y - e.clientY);
               if (nd < 130) {
-                const factor = (1 - nd / 130) * 3.8;
-                nodes[k].vx += dx * factor;
-                nodes[k].vy += dy * factor;
+                const factor = (1 - nd / 130) * 8.0;
+                nodes[k].extVx += dx * factor;
+                nodes[k].extVy += dy * factor;
               }
             }
           }
