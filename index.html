@@ -46,15 +46,17 @@
     padding: 9px 12px; border-radius: 10px; pointer-events: auto;
     font-size: 12px; line-height: 1.45;
   }
-  .progress-wrap { width: 310px; max-width: 100%; }
-  .bar-bg { width: 100%; height: 7px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin: 4px 0; }
+  .progress-wrap { width: 340px; max-width: 100%; }
+  .bar-bg { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin: 3px 0; }
   .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #3ac7ff, #7df7c8); transition: width 0.4s; }
+  .bar-pearl { background: linear-gradient(90deg, #7be0ff, #ffe89e); }
   .bar-water { background: linear-gradient(90deg, #64b843, #4be0ff); }
+  .sub-stat { font-size: 11px; color: #9ecce8; margin-top: 2px; }
 
   /* 認識トースト */
   #speech-toast {
     position: fixed;
-    top: calc(max(12px, env(safe-area-inset-top)) + 98px);
+    top: calc(max(12px, env(safe-area-inset-top)) + 126px);
     left: 50%; transform: translateX(-50%);
     z-index: 160; pointer-events: none; text-align: center;
     background: rgba(4, 18, 36, 0.9); border: 1px solid rgba(120, 210, 255, 0.45);
@@ -167,7 +169,9 @@
   <div class="panel progress-wrap">
     <div id="stats-bible">聖書通読: 0 / 0 節 (0.00%)</div>
     <div class="bar-bg"><div id="bar-bible" class="bar-fill"></div></div>
-    <div id="stats-tank" style="margin-top:4px;">クラゲ: 1匹 | サイズ: 幼体 | 水質: 100%</div>
+    <div id="stats-pearl" class="sub-stat">真珠: 0/9 (あと10節で真珠) | 庭園開花: 0回</div>
+    <div class="bar-bg"><div id="bar-pearl" class="bar-fill bar-pearl"></div></div>
+    <div id="stats-tank" style="margin-top:4px;">クラゲ: 1匹 | 水質: 100%</div>
     <div class="bar-bg"><div id="bar-water" class="bar-fill bar-water" style="width:100%"></div></div>
   </div>
 </div>
@@ -233,7 +237,7 @@
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-  // === IndexedDB ヘルパー（大容量の聖書データを端末内に保持） ===
+  // === IndexedDB ヘルパー ===
   const DB_NAME = 'KurageBibleDB';
   const DB_STORE = 'bibleStore';
   const DB_KEY = 'nwt_parsed_v1';
@@ -277,7 +281,7 @@
     }
   }
 
-  // === ZIP解凍リーダー（外部ライブラリ不要・ブラウザ標準 DecompressionStream 使用） ===
+  // === ZIP解凍リーダー ===
   async function extractZipTxtFiles(arrayBuffer) {
     const bytes = new Uint8Array(arrayBuffer);
     const view = new DataView(arrayBuffer);
@@ -465,6 +469,7 @@
   let hasFullData = false;
   let chapterMap = new Map();
   let bookVerseRange = [];
+  let completedBooks = new Set();
 
   const SAVE_KEY = 'kurage_bible_save_v1';
   let save = {
@@ -546,6 +551,15 @@
   function recountRead() {
     readCount = 0;
     for (let i = 0; i < TOTAL_VERSES; i++) if (save.readMask[i]) readCount++;
+    completedBooks = new Set();
+    if (hasFullData) {
+      for (let b = 0; b < BOOKS.length; b++) {
+        const arr = bookVerseRange[b];
+        if (arr && arr.length > 0 && arr.every(idx => save.readMask[idx] === 1)) {
+          completedBooks.add(b);
+        }
+      }
+    }
   }
 
   function getSaveObject() {
@@ -577,6 +591,11 @@
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const angleDiff = (t, c) => Math.atan2(Math.sin(t - c), Math.cos(t - c));
 
+  function getGroundY(x) {
+    const hill = Math.sin(x * 0.008) * 18 + Math.cos(x * 0.021) * 10;
+    return height - 22 - hill;
+  }
+
   let audioCtx = null, soundEnabled = false;
   const SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
 
@@ -607,9 +626,28 @@
     playTone(SCALE[i], 1.4, 0.035);
     setTimeout(() => playTone(SCALE[i + 2], 1.6, 0.03), 120);
   };
+  const playBloomSound = () => {
+    playTone(SCALE[0], 1.3, 0.03);
+    setTimeout(() => playTone(SCALE[2], 1.4, 0.03), 110);
+    setTimeout(() => playTone(SCALE[4], 1.8, 0.035), 230);
+    setTimeout(() => playTone(SCALE[7], 2.1, 0.03), 360);
+  };
+  const playMoonSpawnSound = () => {
+    [392.00, 493.88, 587.33, 739.99, 987.77].forEach((f, idx) => {
+      setTimeout(() => playTone(f, 2.4, 0.032), idx * 140);
+    });
+  };
+  const playEclipseSound = () => {
+    [293.66, 440.00, 523.25, 659.25, 880.00, 1174.66].forEach((f, idx) => {
+      setTimeout(() => playTone(f, 3.0, 0.035), idx * 170);
+    });
+  };
 
   // === 水槽の装飾・育成エンティティ ===
   const jellies = [], planktons = [], bubbles = [], ripples = [], dirtSpecks = [], fish = [];
+  const ascensions = []; // 100節達成時の真珠昇華パーティクル
+  const coralEggs = [];  // 満月／皆既月食時のサンゴ産卵パーティクル
+
   const MILESTONES = [
     { rate: 0.00, species: 'moon', hue: 195, name: 'ルミナス（ミズクラゲ）' },
     { rate: 0.10, species: 'spotted', hue: 36, name: 'ソレイユ（タコクラゲ）' },
@@ -620,19 +658,241 @@
     { rate: 1.00, species: 'comb', hue: 145, name: 'エデン（祝福のクシクラゲ）' }
   ];
 
-  const seaweeds = Array.from({ length: 22 }, (_, i) => ({
-    xRatio: (i + 0.5) / 22 + rand(-0.015, 0.015),
-    h: rand(55, 145),
-    hue: rand(140, 195),
-    phase: rand(0, Math.PI * 2),
-    unlock: 0.15 + (i % 5) * 0.05
-  }));
-  const corals = Array.from({ length: 12 }, (_, i) => ({
-    xRatio: rand(0.06, 0.94),
-    r: rand(14, 30),
-    hue: rand(290, 390) % 360,
-    unlock: 0.30 + (i % 4) * 0.05
-  }));
+  // 固定36スロットの海底庭園
+  const TOTAL_GARDEN_SLOTS = 36;
+  const SLOT_ORDER = [
+    14, 3, 27, 8, 21, 33, 1, 18, 25, 11, 30, 6,
+    22, 15, 0, 29, 9, 34, 4, 19, 12, 26, 7, 31,
+    16, 2, 24, 10, 35, 5, 20, 13, 28, 17, 23, 32
+  ];
+  const gardenSlots = Array.from({ length: TOTAL_GARDEN_SLOTS }, (_, i) => {
+    const type = i < 18 ? 'seaweed' : (i < 30 ? 'coral' : 'crystal');
+    return {
+      idx: i,
+      order: SLOT_ORDER.indexOf(i),
+      type,
+      xRatio: 0.05 + (i / (TOTAL_GARDEN_SLOTS - 1)) * 0.90 + ((i % 3) - 1) * 0.012,
+      maxH: type === 'seaweed' ? rand(65, 135) : (type === 'coral' ? rand(20, 36) : rand(16, 28)),
+      hue: type === 'seaweed' ? rand(142, 192) : (type === 'coral' ? (rand(300, 395) % 360) : rand(175, 220)),
+      phase: rand(0, Math.PI * 2),
+      branches: Math.floor(rand(3, 6))
+    };
+  });
+
+  // === 満月・皆既月食＆サンゴ産卵イベント管理 ===
+  let moonEvent = null; // { elapsed, duration, isEclipse, spawnTimer }
+
+  class CoralEgg {
+    constructor(x, y, isEclipse) {
+      this.x = x + rand(-8, 8);
+      this.y = y - rand(2, 10);
+      this.vx = rand(-6, 6);
+      this.vy = rand(-34, -18);
+      this.phase = rand(0, Math.PI * 2);
+      this.r = rand(1.6, 3.2);
+      this.hue = isEclipse ? (Math.random() < 0.45 ? rand(335, 390) % 360 : rand(36, 56))
+                           : (Math.random() < 0.75 ? rand(335, 365) % 360 : rand(18, 45));
+      this.life = 1.0;
+      this.fadeSpeed = rand(0.06, 0.11);
+    }
+    update(dt, time) {
+      this.life -= dt * this.fadeSpeed;
+      this.x += (this.vx + Math.sin(time * 2.2 + this.phase) * 11) * dt;
+      this.y += this.vy * dt;
+      if (this.y < 15) this.life -= dt * 0.5;
+    }
+    draw() {
+      if (this.life <= 0) return;
+      const a = Math.min(1, this.life * 1.4);
+      const gr = this.r * 3.0;
+      const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, gr);
+      g.addColorStop(0, `hsla(${this.hue}, 95%, 86%, ${0.85 * a})`);
+      g.addColorStop(0.45, `hsla(${this.hue}, 90%, 68%, ${0.42 * a})`);
+      g.addColorStop(1, `hsla(${this.hue}, 90%, 55%, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(this.x, this.y, gr, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function triggerBookCompleteEvent(bookIdx, doneCount) {
+    const bookName = BOOKS[bookIdx] ? BOOKS[bookIdx].name : '聖書の一書';
+    // 1/3 (22書)・半分 (33書)・2/3 (44書)・全書完読 (66書) で皆既月食
+    const isEclipse = (doneCount === 22 || doneCount === 33 || doneCount === 44 || doneCount === 66);
+
+    moonEvent = {
+      elapsed: 0,
+      duration: isEclipse ? 65 : 45,
+      isEclipse,
+      spawnTimer: 0
+    };
+
+    save.dirt = 0;
+    for (const j of jellies) {
+      j.glow = 1.0;
+      j.joyTimer = 4.0;
+    }
+    for (let k = 0; k < (isEclipse ? 24 : 14); k++) {
+      planktons.push(new Plankton(rand(width * 0.15, width * 0.85), rand(height * 0.15, height * 0.65), true));
+    }
+
+    if (isEclipse) {
+      playEclipseSound();
+      const milestoneLabel = doneCount === 66 ? '全66書完読！'
+                           : (doneCount === 33 ? '折り返し33書達成！' : `${doneCount}書達成！`);
+      showToast(`🌑 ${milestoneLabel}「${bookName}」読了 — 皆既月食と大産卵が始まりました！`);
+      document.getElementById('care-msg').textContent = `皆既月食の夜、深い祝福とともにサンゴが大産卵しています（${doneCount}/66書）`;
+    } else {
+      playMoonSpawnSound();
+      showToast(`🌕 「${bookName}」読了（${doneCount}/66書）！満月の夜にサンゴが産卵します`);
+      document.getElementById('care-msg').textContent = `満月に照らされて海底のサンゴが一斉に産卵しています（${doneCount}/66書）`;
+    }
+  }
+
+  function emitCoralSpawningBatch(isEclipse) {
+    const coralSlots = gardenSlots.filter(s => s.type === 'coral');
+    // まだサンゴが育っていない序盤でも海底のサンゴ位置から産卵を起こす
+    const count = isEclipse ? 8 : 5;
+    for (let i = 0; i < count; i++) {
+      const slot = coralSlots[Math.floor(Math.random() * coralSlots.length)];
+      const x = slot.xRatio * width;
+      const y = getGroundY(x);
+      coralEggs.push(new CoralEgg(x, y, isEclipse));
+    }
+  }
+
+  function updateMoonEvent(dt, time) {
+    if (!moonEvent) return;
+    moonEvent.elapsed += dt;
+    const p = moonEvent.elapsed / moonEvent.duration;
+    if (p < 0.82) {
+      moonEvent.spawnTimer -= dt;
+      if (moonEvent.spawnTimer <= 0) {
+        emitCoralSpawningBatch(moonEvent.isEclipse);
+        moonEvent.spawnTimer = moonEvent.isEclipse ? 0.24 : 0.36;
+      }
+    }
+    if (moonEvent.elapsed >= moonEvent.duration) {
+      moonEvent = null;
+    }
+  }
+
+  function drawMoonBackdrop(time) {
+    if (!moonEvent) return { alpha: 0, eclipseDeep: 0 };
+    const p = moonEvent.elapsed / moonEvent.duration;
+    // 最初の3.5秒でフェードイン、最後の4.5秒でフェードアウト
+    const fadeIn = clamp(moonEvent.elapsed / 3.5, 0, 1);
+    const fadeOut = clamp((moonEvent.duration - moonEvent.elapsed) / 4.5, 0, 1);
+    const alpha = Math.min(fadeIn, fadeOut);
+
+    const mx = width * 0.72;
+    const my = clamp(height * 0.17, 68, 130);
+    const mr = clamp(Math.min(width, height) * 0.068, 28, 52);
+
+    // 皆既月食の影の進行度（0: 満月 -> 1: 皆既食最大 -> 0: 満月に戻る）
+    let eclipseDeep = 0;
+    let shadowOffsetRatio = 2.2;
+    if (moonEvent.isEclipse) {
+      if (p < 0.30) {
+        const t = p / 0.30;
+        shadowOffsetRatio = 2.2 * (1 - t);
+        eclipseDeep = Math.pow(t, 2);
+      } else if (p < 0.70) {
+        shadowOffsetRatio = 0;
+        eclipseDeep = 1.0;
+      } else {
+        const t = (p - 0.70) / 0.30;
+        shadowOffsetRatio = -2.2 * t;
+        eclipseDeep = Math.pow(1 - t, 2);
+      }
+    }
+
+    // 1. 水面の揺らぎ越しのハロー（光輪）
+    const haloR = mr * (2.6 + Math.sin(time * 1.2) * 0.12);
+    const halo = ctx.createRadialGradient(mx, my, mr * 0.6, mx, my, haloR);
+    if (eclipseDeep > 0.15) {
+      halo.addColorStop(0, `rgba(215, 90, 55, ${0.38 * alpha * eclipseDeep + 0.12 * alpha})`);
+      halo.addColorStop(0.5, `rgba(145, 45, 70, ${0.18 * alpha})`);
+      halo.addColorStop(1, 'rgba(60, 20, 40, 0)');
+    } else {
+      halo.addColorStop(0, `rgba(210, 238, 255, ${0.40 * alpha})`);
+      halo.addColorStop(0.5, `rgba(120, 195, 245, ${0.16 * alpha})`);
+      halo.addColorStop(1, 'rgba(80, 160, 220, 0)');
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(mx, my, haloR, 0, Math.PI * 2); ctx.fill();
+
+    // 2. 月本体（水中のゆらぎ表現つき）
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.clip();
+
+    // 満月ベース
+    const moonG = ctx.createRadialGradient(mx - mr * 0.2, my - mr * 0.2, mr * 0.1, mx, my, mr);
+    moonG.addColorStop(0, `rgba(245, 252, 255, ${0.90 * alpha})`);
+    moonG.addColorStop(0.8, `rgba(205, 232, 250, ${0.78 * alpha})`);
+    moonG.addColorStop(1, `rgba(150, 200, 235, ${0.62 * alpha})`);
+    ctx.fillStyle = moonG;
+    ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+
+    // 月面のうっすらした海の模様
+    ctx.fillStyle = `rgba(110, 145, 175, ${0.18 * alpha})`;
+    ctx.beginPath(); ctx.arc(mx - mr * 0.25, my - mr * 0.15, mr * 0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx + mr * 0.22, my + mr * 0.12, mr * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx - mr * 0.05, my + mr * 0.32, mr * 0.18, 0, Math.PI * 2); ctx.fill();
+
+    // 皆既月食の地球の影＆赤銅色（ブラッドムーン）
+    if (moonEvent.isEclipse) {
+      const sx = mx + shadowOffsetRatio * mr;
+      const sy = my + shadowOffsetRatio * mr * 0.25;
+      const sr = mr * 1.18;
+
+      const shadowG = ctx.createRadialGradient(sx, sy, sr * 0.4, sx, sy, sr);
+      shadowG.addColorStop(0, `rgba(135, 32, 22, ${0.92 * alpha})`);
+      shadowG.addColorStop(0.75, `rgba(165, 50, 30, ${0.86 * alpha})`);
+      shadowG.addColorStop(1, `rgba(15, 12, 25, 0)`);
+      ctx.fillStyle = shadowG;
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+
+      // 皆既食中の幻想的な赤銅グロー
+      if (eclipseDeep > 0.2) {
+        ctx.fillStyle = `rgba(210, 75, 40, ${0.35 * eclipseDeep * alpha})`;
+        ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+      }
+    }
+    ctx.restore();
+
+    // 皆既食時の外周ダイヤモンドリング風の淡い輪
+    if (eclipseDeep > 0.3) {
+      ctx.strokeStyle = `rgba(255, 165, 120, ${0.42 * eclipseDeep * alpha})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    return { alpha, eclipseDeep, mx, my };
+  }
+
+  class AscensionSpark {
+    constructor(x, y, hue) {
+      this.x = x; this.y = y;
+      this.vx = rand(-18, 18); this.vy = rand(-75, -35);
+      this.hue = hue; this.life = 1.0; this.r = rand(2.2, 4.2);
+    }
+    update(dt, time) {
+      this.life -= dt * 0.55;
+      this.x += (this.vx + Math.sin(time * 5 + this.y * 0.05) * 18) * dt;
+      this.y += this.vy * dt;
+      this.vx *= 0.96;
+    }
+    draw() {
+      if (this.life <= 0) return;
+      const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.r * 3.5);
+      g.addColorStop(0, `hsla(${this.hue}, 95%, 85%, ${this.life * 0.9})`);
+      g.addColorStop(1, `hsla(${this.hue}, 95%, 60%, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
 
   class Plankton {
     constructor(x, y, golden = false) {
@@ -707,8 +967,229 @@
     }
   }
 
+  // === 2匹目以降の誕生前ライフサイクル（卵 → プラヌラ → ポリプ → 蕾のポリプ） ===
+  const ANCHOR_RATIOS = [0.28, 0.72, 0.44, 0.60, 0.20, 0.80];
+  let fadingStrobila = null;
+
+  const nextLife = {
+    stage: 'none',
+    segP: 0,
+    x: 400,
+    y: 300,
+    anchorRatio: 0.35,
+    hue: 36,
+    label: ''
+  };
+
+  function updateNextLifecycle(progress, dt, time) {
+    if (jellies.length === 0 || jellies.length >= MILESTONES.length) {
+      nextLife.stage = 'none';
+      nextLife.label = jellies.length >= MILESTONES.length ? '全ての仲間が誕生済み' : '';
+      return;
+    }
+    const prevRate = MILESTONES[jellies.length - 1].rate;
+    const nextCfg = MILESTONES[jellies.length];
+    const nextRate = nextCfg.rate;
+    const segP = clamp((progress - prevRate) / Math.max(0.0001, nextRate - prevRate), 0, 1);
+
+    nextLife.segP = segP;
+    nextLife.hue = nextCfg.hue;
+    nextLife.anchorRatio = ANCHOR_RATIOS[(jellies.length - 1) % ANCHOR_RATIOS.length];
+    const anchorX = width * nextLife.anchorRatio;
+    const anchorY = getGroundY(anchorX);
+
+    if (segP < 0.14) {
+      nextLife.stage = 'waiting';
+      nextLife.label = '次世代: 準備中';
+    } else if (segP < 0.30) {
+      nextLife.stage = 'egg';
+      nextLife.label = '次世代: 卵 (egg)';
+      const t = (segP - 0.14) / 0.16;
+      const startX = jellies[0] ? jellies[0].x : width * 0.5;
+      const startY = jellies[0] ? jellies[0].y + 20 : height * 0.45;
+      const targetX = anchorX + Math.sin(time * 0.8) * 26 * (1 - t);
+      const targetY = height * 0.55 + t * (anchorY - 65 - height * 0.55);
+      nextLife.x += (targetX - nextLife.x) * Math.min(1, dt * 1.5);
+      nextLife.y += (targetY - nextLife.y) * Math.min(1, dt * 1.5);
+      if (Math.hypot(nextLife.x, nextLife.y) < 1) { nextLife.x = startX; nextLife.y = startY; }
+    } else if (segP < 0.48) {
+      nextLife.stage = 'planula_swim';
+      nextLife.label = '次世代: プラヌラ浮遊期';
+      const t = (segP - 0.30) / 0.18;
+      const targetX = anchorX + Math.sin(time * 1.4) * 32 * (1 - t);
+      const targetY = (anchorY - 75) + t * 65;
+      nextLife.x += (targetX - nextLife.x) * Math.min(1, dt * 2.2);
+      nextLife.y += (targetY - nextLife.y) * Math.min(1, dt * 2.2);
+    } else if (segP < 0.62) {
+      nextLife.stage = 'planula_settle';
+      nextLife.label = '次世代: 着底プラヌラ';
+      nextLife.x = anchorX;
+      nextLife.y = anchorY;
+    } else if (segP < 0.80) {
+      nextLife.stage = 'polyp';
+      nextLife.label = '次世代: ポリプ';
+      nextLife.x = anchorX;
+      nextLife.y = anchorY;
+    } else {
+      nextLife.stage = 'strobila';
+      nextLife.label = '次世代: 蕾のポリプ (もうすぐ誕生)';
+      nextLife.x = anchorX;
+      nextLife.y = anchorY;
+    }
+  }
+
+  function drawStrobilaBody(x, y, hue, growth, time, alpha = 1) {
+    const h = (18 + growth * 22) * (height < 550 ? 0.85 : 1);
+    const stacks = Math.max(3, Math.floor(3 + growth * 5));
+    const sway = Math.sin(time * 1.6) * 3;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = `hsla(${hue}, 80%, 76%, ${0.55 * alpha})`;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(sway * 0.4, -h * 0.3, sway * 0.6, -h * 0.45);
+    ctx.stroke();
+
+    for (let s = 0; s < stacks; s++) {
+      const ratio = (s + 1) / stacks;
+      const py = -h * (0.28 + ratio * 0.72);
+      const px = sway * ratio;
+      const diskW = (4.5 + ratio * 9.5) * (0.85 + 0.15 * growth);
+      const isTop = s === stacks - 1;
+      const pulse = isTop && growth > 0.7 ? Math.sin(time * 7) * 1.8 : 0;
+
+      ctx.fillStyle = `hsla(${hue}, 88%, ${72 + ratio * 12}%, ${(0.28 + ratio * 0.25) * alpha})`;
+      ctx.strokeStyle = `hsla(${(hue + 25) % 360}, 95%, 86%, ${(0.55 + ratio * 0.25) * alpha})`;
+      ctx.lineWidth = 1.0;
+
+      ctx.beginPath();
+      const lobes = 7;
+      for (let l = 0; l <= lobes; l++) {
+        const lt = (l / lobes) * 2 - 1;
+        const lx = px + lt * (diskW + pulse * 0.4);
+        const ly = py - Math.cos(lt * Math.PI * 0.5) * 2.5 - (l % 2) * 2.4 - (isTop ? pulse : 0);
+        if (l === 0) ctx.moveTo(lx, ly);
+        else ctx.lineTo(lx, ly);
+      }
+      ctx.quadraticCurveTo(px, py + 4.5, px - (diskW + pulse * 0.4), py - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      if (ratio > 0.45) {
+        ctx.fillStyle = `hsla(${(hue + 320) % 360}, 95%, 72%, ${0.75 * alpha})`;
+        for (let l = 1; l < lobes; l += 2) {
+          const lt = (l / lobes) * 2 - 1;
+          ctx.beginPath();
+          ctx.arc(px + lt * diskW, py - 4 - (isTop ? pulse : 0), 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawNextLifecycle(time) {
+    if (fadingStrobila) {
+      drawStrobilaBody(fadingStrobila.x, getGroundY(fadingStrobila.x), fadingStrobila.hue, 0.4, time, fadingStrobila.life);
+    }
+
+    const st = nextLife.stage;
+    if (st === 'none' || st === 'waiting') return;
+    const h = nextLife.hue;
+    const x = nextLife.x, y = nextLife.y;
+
+    if (st === 'egg') {
+      const pulse = 1 + Math.sin(time * 3) * 0.08;
+      const r = 6.5 * pulse;
+      const g = ctx.createRadialGradient(x, y, 0.5, x, y, r * 2.2);
+      g.addColorStop(0, `hsla(${h}, 95%, 90%, 0.85)`);
+      g.addColorStop(0.45, `hsla(${h}, 90%, 75%, 0.42)`);
+      g.addColorStop(1, `hsla(${h}, 90%, 60%, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `hsla(${h}, 95%, 88%, 0.8)`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    } else if (st === 'planula_swim') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(time * 2.2) * 0.35);
+      const rx = 8.5, ry = 4.5;
+      ctx.fillStyle = `hsla(${h}, 85%, 78%, 0.52)`;
+      ctx.strokeStyle = `hsla(${h}, 95%, 88%, 0.78)`;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = `hsla(${h}, 95%, 86%, 0.55)`;
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2;
+        const cx = Math.cos(ang) * rx, cy = Math.sin(ang) * ry;
+        const w = Math.sin(time * 12 + i * 1.4) * 1.5;
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * 3 + w * 0.3, cy + Math.sin(ang) * 3);
+      }
+      ctx.stroke();
+      ctx.restore();
+    } else if (st === 'planula_settle') {
+      const t = (nextLife.segP - 0.48) / 0.14;
+      const hSize = 8 + t * 6;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = `hsla(${h}, 85%, 76%, 0.48)`;
+      ctx.strokeStyle = `hsla(${h}, 95%, 86%, 0.75)`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-3.5, 0);
+      ctx.quadraticCurveTo(-5 - t * 2, -hSize * 0.6, -5 - t * 2, -hSize);
+      ctx.quadraticCurveTo(0, -hSize + 2, 5 + t * 2, -hSize);
+      ctx.quadraticCurveTo(5 + t * 2, -hSize * 0.6, 3.5, 0);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    } else if (st === 'polyp') {
+      const t = (nextLife.segP - 0.62) / 0.18;
+      const pH = 14 + t * 8;
+      const sway = Math.sin(time * 1.8) * 2.5;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = `hsla(${h}, 82%, 74%, 0.38)`;
+      ctx.strokeStyle = `hsla(${h}, 92%, 85%, 0.75)`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-3, 0);
+      ctx.quadraticCurveTo(-2, -pH * 0.5, -5.5 + sway * 0.5, -pH);
+      ctx.quadraticCurveTo(sway * 0.5, -pH + 2.5, 5.5 + sway * 0.5, -pH);
+      ctx.quadraticCurveTo(2, -pH * 0.5, 3, 0);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = `hsla(${(h + 20) % 360}, 95%, 86%, 0.75)`;
+      ctx.lineWidth = 1.05;
+      for (let i = 0; i < 8; i++) {
+        const tr = (i / 7) * 2 - 1;
+        const bx = tr * 5 + sway * 0.5;
+        const tx = tr * (11 + t * 4) + Math.sin(time * 2.4 + i) * 3 + sway;
+        const ty = -pH - (9 + t * 6) + Math.abs(tr) * 3;
+        ctx.beginPath();
+        ctx.moveTo(bx, -pH);
+        ctx.quadraticCurveTo((bx + tx) * 0.5, -pH - 5, tx, ty);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (st === 'strobila') {
+      const t = (nextLife.segP - 0.80) / 0.20;
+      drawStrobilaBody(x, y, h, t, time, 1.0);
+    }
+  }
+
   class Jellyfish {
-    constructor(x, y, cfg) {
+    constructor(x, y, cfg, initialMaturity = 1.0) {
       this.x = x; this.y = y;
       this.vx = rand(-3, 3); this.vy = rand(-5, -1);
       this.angle = -Math.PI / 2 + rand(-0.32, 0.32);
@@ -716,8 +1197,11 @@
       this.species = cfg.species;
       this.hue = cfg.hue;
       this.name = cfg.name;
+      this.birthRate = cfg.rate;
+      this.maturity = initialMaturity;
       this.phase = rand(0, Math.PI * 2);
       this.glow = 1.0;
+      this.joyTimer = 0;
       this.radius = 16;
 
       this.contraction = 0;
@@ -727,11 +1211,9 @@
       this.curSkirtRx = 16;
       this.curSkirtY = 0;
 
-      // 種ごとの拍動テンポ（回/秒）
       this.pulseRate = cfg.species === 'spotted' ? 0.62
                      : (cfg.species === 'ribbon' ? 0.30 : 0.36);
 
-      // 過減衰Verlet用ノード生成（ox, oy, extVx, extVy を保持して発振を完全に防ぐ）
       const makeChain = (count, nodesLen, step) =>
         Array.from({ length: count }, () =>
           Array.from({ length: nodesLen }, (_, n) => {
@@ -741,21 +1223,16 @@
           })
         );
 
-      // 動画に基づいた種別の触手・口腕構成
       if (cfg.species === 'comb') {
-        // 動画4（ウリクラゲ）：触手・口腕なし
         this.tentacles = [];
         this.oralArms = [];
       } else if (cfg.species === 'ribbon') {
-        // 動画1・5（リボンクラゲ／アカクラゲ系）：極細の長触手＋レース状口腕4本
         this.tentacles = makeChain(10, 22, 7.5);
         this.oralArms = makeChain(4, 17, 7.5);
       } else if (cfg.species === 'spotted') {
-        // 動画6（タコクラゲ）：傘縁の糸触手なし＋カリフラワー状口腕6本
         this.tentacles = [];
         this.oralArms = makeChain(6, 9, 5.8);
       } else {
-        // 動画3（ミズクラゲ）：長い脚触手はなし（縁はフリンジ描画）＋中央の柔らかい口腕4本
         this.tentacles = [];
         this.oralArms = makeChain(4, 12, 6.2);
       }
@@ -772,7 +1249,6 @@
       }));
     }
 
-    // 非対称な拍動カーブ（0: 弛緩全開 ～ 1: 最大収縮）
     calcContractionCurve(p) {
       if (p < 0.24) {
         const t = p / 0.24;
@@ -785,29 +1261,39 @@
     }
 
     update(dt, time, progress) {
-      const targetR = 16 + progress * 38;
-      this.radius += (targetR - this.radius) * 2.0 * dt;
-      this.glow = Math.max(0, this.glow - dt * 1.2);
+      if (this.birthRate > 0) {
+        const targetMat = progress >= 1.0 ? 1.0 : clamp((progress - this.birthRate) / 0.035, 0, 1);
+        this.maturity += (targetMat - this.maturity) * Math.min(1, dt * 0.8);
+      } else {
+        this.maturity = 1.0;
+      }
 
-      const vitality = 1 - save.dirt * 0.45;
+      const targetR = (16 + progress * 38) * (0.65 + 0.35 * this.maturity);
+      this.radius += (targetR - this.radius) * 2.0 * dt;
+      this.glow = Math.max(0, this.glow - dt * 1.1);
+      if (this.joyTimer > 0) this.joyTimer = Math.max(0, this.joyTimer - dt);
+
+      const vitality = (1 - save.dirt * 0.45) * (this.joyTimer > 0 ? 1.22 : 1.0);
       let thrust = 0;
 
-      if (this.species === 'comb') {
+      if (this.species === 'comb' && this.maturity > 0.7) {
         this.contraction = 0.08 * Math.sin(time * 1.8 + this.phase);
         this.skirtContraction = this.contraction;
         thrust = (0.36 + 0.12 * Math.sin(time * 1.2 + this.phase)) * vitality;
       } else {
-        const p = ((time * this.pulseRate * vitality + this.phase) % 1 + 1) % 1;
+        const rate = this.pulseRate * (1 + (1 - this.maturity) * 0.45);
+        const p = ((time * rate * vitality + this.phase) % 1 + 1) % 1;
         this.contraction = this.calcContractionCurve(p);
         this.skirtContraction = this.calcContractionCurve((p - 0.065 + 1) % 1);
         thrust = (p < 0.26 ? Math.sin((p / 0.26) * Math.PI) : 0) * vitality;
       }
 
-      // 姿勢制御（優雅に上・斜め上をベースに旋回）
       let turnTorque = Math.sin(time * 0.22 + this.phase) * 0.09
                      + angleDiff(-Math.PI / 2, this.angle) * (this.species === 'comb' ? 0.05 : 0.11);
 
-      if (thrust > 0.25) {
+      if (this.joyTimer > 0) {
+        turnTorque += Math.sin(time * 4.5 + this.phase) * 0.55;
+      } else if (thrust > 0.25) {
         turnTorque += Math.sin(time * 2.4 + this.phase * 7) * thrust * 0.14;
       }
 
@@ -843,7 +1329,7 @@
         turnTorque += angleDiff(ca, this.angle) * 0.65;
       }
 
-      this.angVel = clamp((this.angVel + turnTorque * dt) * Math.pow(0.16, dt), -0.42, 0.42);
+      this.angVel = clamp((this.angVel + turnTorque * dt) * Math.pow(0.16, dt), -0.46, 0.46);
       this.angle += this.angVel * dt;
 
       const accelPower = this.species === 'spotted' ? 54 : (this.species === 'comb' ? 28 : 46);
@@ -884,18 +1370,17 @@
         this.curSkirtY = (sc - c) * this.radius * 0.25;
       }
 
-      // 過減衰粘性Verletモデルによる滑らかな触手・口腕更新
       const fwdX = Math.cos(this.angle);
       const fwdY = Math.sin(this.angle);
       const backX = -fwdX;
       const backY = -fwdY;
       const cosA = Math.cos(this.angle + Math.PI / 2);
       const sinA = Math.sin(this.angle + Math.PI / 2);
-      const scaleLen = 0.65 + ((this.radius - 16) / 38) * 0.72;
+      const scaleLen = (0.65 + ((this.radius - 16) / 38) * 0.72) * Math.max(0.25, this.maturity);
       const jetStrength = thrust * (28 + this.radius * 0.55);
 
       const safeDt = Math.max(0.004, dt);
-      const waterFollow = 1 - Math.pow(0.005, dt); // 水流への粘性追従率（発振ゼロ）
+      const waterFollow = 1 - Math.pow(0.005, dt);
       const extDecay = Math.pow(0.04, dt);
 
       const updateChain = (chains, spread, segLen, gravity, stiffness) => {
@@ -914,7 +1399,6 @@
             const prev = nodes[i - 1];
             const cur = nodes[i];
 
-            // 現在の滑らかな移動速度（前フレーム実績）
             let curVx = (cur.x - cur.ox) / safeDt;
             let curVy = (cur.y - cur.oy) / safeDt;
             const spd = Math.hypot(curVx, curVy);
@@ -923,7 +1407,6 @@
               curVy *= 160 / spd;
             }
 
-            // 緩やかで長い波長の水流（不自然な折れ曲がりを防ぐ）
             const flowX = Math.sin(time * 0.9 + cur.y * 0.009 + cur.x * 0.005 + ch * 0.35 + this.phase) * 7.5;
             const flowY = Math.cos(time * 0.7 + cur.x * 0.008 + ch * 0.25) * 4.0 + gravity;
 
@@ -949,7 +1432,6 @@
             cur.x += nextVx * safeDt;
             cur.y += nextVy * safeDt;
 
-            // 傘の進行方向側へのめり込みガード
             const relX = cur.x - this.x;
             const relY = cur.y - this.y;
             const fwdDot = relX * fwdX + relY * fwdY;
@@ -959,7 +1441,6 @@
               cur.y -= fwdY * push * 0.65;
             }
 
-            // 距離拘束
             const dx = cur.x - prev.x;
             const dy = cur.y - prev.y;
             const dist = Math.hypot(dx, dy) || 0.001;
@@ -993,8 +1474,71 @@
     draw(time) {
       const h = this.hue, h2 = (h + 32) % 360;
       const lum = Math.round((62 - save.dirt * 14) + this.glow * 24);
+      const m = this.maturity;
 
-      // 1. 糸状触手の描画（リボンクラゲ用）
+      if (m < 0.95) {
+        const ephyraAlpha = 1 - Math.max(0, (m - 0.45) / 0.50);
+        if (ephyraAlpha > 0.02) {
+          ctx.save();
+          ctx.translate(this.x, this.y);
+          ctx.rotate(this.angle + Math.PI / 2);
+          const eRx = this.curRx * 1.15;
+          const eRy = this.curRx * (0.48 + 0.25 * this.contraction);
+          const arms = 8;
+
+          ctx.beginPath();
+          for (let i = 0; i < arms; i++) {
+            const aMid = (i / arms) * Math.PI * 2;
+            const aL = aMid - 0.16;
+            const aR = aMid + 0.16;
+            const aValley = ((i + 0.5) / arms) * Math.PI * 2;
+            const innerR = 0.42 + m * 0.45;
+            const fold = 1 - this.contraction * 0.28;
+
+            const pxL = Math.cos(aL) * eRx * fold;
+            const pyL = Math.sin(aL) * eRy * fold;
+            const pxM = Math.cos(aMid) * eRx * 0.92 * fold;
+            const pyM = Math.sin(aMid) * eRy * 0.92 * fold;
+            const pxR = Math.cos(aR) * eRx * fold;
+            const pyR = Math.sin(aR) * eRy * fold;
+            const pxV = Math.cos(aValley) * eRx * innerR * fold;
+            const pyV = Math.sin(aValley) * eRy * innerR * fold;
+
+            if (i === 0) ctx.moveTo(pxL, pyL);
+            else ctx.lineTo(pxL, pyL);
+            ctx.lineTo(pxM, pyM);
+            ctx.lineTo(pxR, pyR);
+            ctx.quadraticCurveTo(pxV * 0.9, pyV * 0.9, pxV, pyV);
+          }
+          ctx.closePath();
+
+          ctx.fillStyle = `hsla(${h}, 85%, ${lum}%, ${0.32 * ephyraAlpha})`;
+          ctx.strokeStyle = `hsla(${h2}, 95%, 86%, ${0.72 * ephyraAlpha})`;
+          ctx.lineWidth = 1.1;
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = `hsla(${h2}, 95%, 90%, ${0.6 * ephyraAlpha})`;
+          ctx.beginPath(); ctx.ellipse(0, 0, eRx * 0.22, eRy * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+
+          ctx.fillStyle = `hsla(${(h + 320) % 360}, 95%, 74%, ${0.78 * ephyraAlpha})`;
+          for (let i = 0; i < arms; i++) {
+            const aMid = (i / arms) * Math.PI * 2;
+            const fold = 1 - this.contraction * 0.28;
+            ctx.beginPath();
+            ctx.arc(Math.cos(aMid) * eRx * 0.88 * fold, Math.sin(aMid) * eRy * 0.88 * fold, 1.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      const adultAlpha = m >= 0.95 ? 1 : Math.max(0, (m - 0.15) / 0.80);
+      if (adultAlpha <= 0.02) return;
+
+      ctx.save();
+      ctx.globalAlpha = adultAlpha;
+
       if (this.tentacles.length) {
         for (let c = 0; c < this.tentacles.length; c++) {
           const nodes = this.tentacles[c];
@@ -1015,7 +1559,6 @@
         }
       }
 
-      // 2. 口腕の描画
       if (this.oralArms.length) {
         if (this.species === 'spotted') {
           for (let c = 0; c < this.oralArms.length; c++) {
@@ -1094,7 +1637,6 @@
         }
       }
 
-      // 3. 傘（ベル）の描画
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(this.angle + Math.PI / 2);
@@ -1226,17 +1768,37 @@
         }
       }
       ctx.restore();
+      ctx.restore();
     }
   }
 
-  function syncJelliesWithProgress(progress) {
+  function syncJelliesWithProgress(progress, isInitial = false) {
     let targetCount = 0;
     for (const m of MILESTONES) if (progress >= m.rate) targetCount++;
     targetCount = Math.max(1, targetCount);
+
     while (jellies.length < targetCount) {
-      const cfg = MILESTONES[jellies.length];
-      jellies.push(new Jellyfish(rand(width * 0.25, width * 0.75), rand(height * 0.3, height * 0.7), cfg));
-      ripples.push(new Ripple(width * 0.5, height * 0.5, '110, 255, 200'));
+      const idx = jellies.length;
+      const cfg = MILESTONES[idx];
+      if (idx === 0) {
+        jellies.push(new Jellyfish(width * 0.5, height * 0.45, cfg, 1.0));
+      } else {
+        const anchorX = width * ANCHOR_RATIOS[(idx - 1) % ANCHOR_RATIOS.length];
+        const anchorY = getGroundY(anchorX);
+        const startX = isInitial ? rand(width * 0.25, width * 0.75) : anchorX;
+        const startY = isInitial ? rand(height * 0.3, height * 0.7) : anchorY - 40;
+        const initMat = clamp((progress - cfg.rate) / 0.035, 0, 1);
+
+        const newJ = new Jellyfish(startX, startY, cfg, initMat);
+        if (!isInitial) {
+          newJ.vy = -26;
+          newJ.joyTimer = 3.0;
+          fadingStrobila = { x: anchorX, hue: cfg.hue, life: 1.0 };
+          ripples.push(new Ripple(startX, startY, '110, 255, 220'));
+          showToast(`🌟 ストロビラから新しい仲間「${cfg.name}」の幼生が分離しました！`);
+        }
+        jellies.push(newJ);
+      }
     }
     const targetFish = progress >= 0.75 ? Math.floor((progress - 0.7) * 30) : 0;
     while (fish.length < targetFish) fish.push(new TinyFish());
@@ -1266,12 +1828,13 @@
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3600);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4200);
   }
 
   function markVerseRead(verseIdx, sourceLabel = '朗読') {
     if (!hasFullData) return;
     const isNew = save.readMask[verseIdx] === 0;
+    const oldRead = readCount;
     if (isNew) {
       save.readMask[verseIdx] = 1;
       readCount++;
@@ -1281,17 +1844,69 @@
     for (let k = 0; k < (isNew ? 8 : 3); k++) {
       planktons.push(new Plankton(rand(width * 0.2, width * 0.8), rand(height * 0.15, height * 0.65), isNew));
     }
+
     if (isNew) {
       const [b, c, v] = VERSES[verseIdx];
-      playBlessSound();
-      showToast(`✨ ${BOOKS[b].name} ${c}:${v} 既読！（${sourceLabel}）`);
-      document.getElementById('care-msg').textContent = `クラゲが ${BOOKS[b].name} ${c}:${v} の言葉を喜んでいます`;
+      const oldTen = Math.floor(oldRead / 10);
+      const newTen = Math.floor(readCount / 10);
+      const oldHun = Math.floor(oldRead / 100);
+      const newHun = Math.floor(readCount / 100);
+
+      // 1書読了チェック（全節既読になったか）
+      let bookJustCompleted = false;
+      if (!completedBooks.has(b)) {
+        const arr = bookVerseRange[b];
+        if (arr && arr.length > 0 && arr.every(idx => save.readMask[idx] === 1)) {
+          completedBooks.add(b);
+          bookJustCompleted = true;
+        }
+      }
+
+      // 100節・10節のパーティクルは常に発生させる
+      if (newHun > oldHun) {
+        save.dirt = Math.max(0, save.dirt - 0.15);
+        for (let p = 0; p < 9; p++) {
+          const px = width * (0.30 + (p / 8) * 0.40);
+          const py = getGroundY(px) - 5;
+          for (let s = 0; s < 3; s++) ascensions.push(new AscensionSpark(px, py, 48 + p * 18));
+        }
+        for (const j of jellies) j.joyTimer = 3.2;
+        for (let k = 0; k < 14; k++) planktons.push(new Plankton(rand(width * 0.2, width * 0.8), rand(height * 0.1, height * 0.5), true));
+      } else if (newTen > oldTen) {
+        const pearlNum = Math.floor((readCount % 100) / 10);
+        const px = width * (0.30 + ((pearlNum - 1) / 8) * 0.40);
+        const py = getGroundY(px) - 5;
+        ripples.push(new Ripple(px, py, '255, 232, 160'));
+        for (const j of jellies) j.joyTimer = 2.0;
+        for (let k = 0; k < 6; k++) planktons.push(new Plankton(rand(width * 0.25, width * 0.75), rand(height * 0.15, height * 0.45), true));
+      }
+
+      // 優先順位に沿ってサウンド＆メッセージ通知
+      if (bookJustCompleted) {
+	const bookOpt = selBook.options[b];
+        if (bookOpt && !bookOpt.textContent.endsWith(' ★')) bookOpt.textContent += ' ★';
+        triggerBookCompleteEvent(b, completedBooks.size);
+      } else if (newHun > oldHun) {
+        playBloomSound();
+        showToast(`🌸 100節達成！真珠が昇華して海底の庭園が成長しました！`);
+        document.getElementById('care-msg').textContent = `100節の祝福で海底の庭園がひとつ開花しました！`;
+      } else if (newTen > oldTen) {
+        playBlessSound();
+        const pearlNum = Math.floor((readCount % 100) / 10);
+        showToast(`🫧 10節達成！海底に光の真珠が灯りました (${pearlNum}/9)`);
+        document.getElementById('care-msg').textContent = `10節達成の光の真珠（${pearlNum}/9）が生まれました`;
+      } else {
+        playBlessSound();
+        showToast(`✨ ${BOOKS[b].name} ${c}:${v} 既読！（${sourceLabel}）`);
+        document.getElementById('care-msg').textContent = `クラゲが ${BOOKS[b].name} ${c}:${v} の言葉を喜んでいます`;
+      }
+
       const el = document.querySelector(`.verse-item[data-idx="${verseIdx}"]`);
       if (el) {
         el.classList.add('read');
         if (!el.querySelector('.v-badge')) el.innerHTML += '<span class="v-badge">✓ 既読</span>';
       }
-      updateUI();
+      updateUI(false);
       saveState();
     }
   }
@@ -1338,8 +1953,10 @@
 
   // === UI更新＆聖書パネル構築 ===
   const statsBible = document.getElementById('stats-bible');
+  const statsPearl = document.getElementById('stats-pearl');
   const statsTank = document.getElementById('stats-tank');
   const barBible = document.getElementById('bar-bible');
+  const barPearl = document.getElementById('bar-pearl');
   const barWater = document.getElementById('bar-water');
   const drawer = document.getElementById('bible-drawer');
   const selBook = document.getElementById('sel-book');
@@ -1350,21 +1967,27 @@
     return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function updateUI() {
+  function updateUI(isInitial = false) {
     const progress = (hasFullData && TOTAL_VERSES > 0) ? readCount / TOTAL_VERSES : 0;
     const pct = (progress * 100).toFixed(2);
     if (hasFullData) {
-      statsBible.textContent = `聖書通読: ${readCount.toLocaleString()} / ${TOTAL_VERSES.toLocaleString()} 節 (${pct}%)`;
+      statsBible.textContent = `聖書通読: ${readCount.toLocaleString()} / ${TOTAL_VERSES.toLocaleString()} 節 (${pct}%) | ${completedBooks.size}/${BOOKS.length}書`;
     } else {
       statsBible.textContent = `聖書通読: 未読込 (nwt_J.txt.zip を選択してください)`;
     }
     barBible.style.width = `${Math.min(100, progress * 100)}%`;
 
-    syncJelliesWithProgress(progress);
+    syncJelliesWithProgress(progress, isInitial);
+
+    const pearlCount = Math.floor((readCount % 100) / 10);
+    const remTen = 10 - (readCount % 10);
+    const gardenSteps = Math.floor(readCount / 100);
+    statsPearl.textContent = `真珠: ${pearlCount}/9 (あと${remTen}節で真珠) | 庭園開花: ${gardenSteps}回`;
+    barPearl.style.width = `${((readCount % 10) / 10) * 100}%`;
 
     const waterPct = Math.round((1 - save.dirt) * 100);
-    const stage = progress >= 1 ? '最大体（完成）' : (progress >= 0.6 ? '成体' : (progress >= 0.25 ? '若体' : '幼体'));
-    statsTank.textContent = `クラゲ: ${jellies.length}匹 | 成長: ${stage} | 水質: ${waterPct}%`;
+    const lifeText = nextLife.label ? ` | ${nextLife.label}` : '';
+    statsTank.textContent = `クラゲ: ${jellies.length}匹 | 水質: ${waterPct}%${lifeText}`;
     barWater.style.width = `${waterPct}%`;
     barWater.style.background = waterPct < 40 ? 'linear-gradient(90deg, #9c7c32, #7bb344)' : 'linear-gradient(90deg, #42b883, #4be0ff)';
 
@@ -1372,21 +1995,24 @@
     let bRead = 0;
     for (const idx of bIndices) if (save.readMask[idx]) bRead++;
     const bp = bIndices.length ? ((bRead / bIndices.length) * 100).toFixed(1) : '0.0';
+    const doneMark = completedBooks.has(save.bookIdx) ? ' 🌕読了' : '';
     document.getElementById('book-progress').textContent = hasFullData
-      ? `${BOOKS[save.bookIdx].name} 既読: ${bRead}/${bIndices.length}節 (${bp}%)`
+      ? `${BOOKS[save.bookIdx].name} 既読: ${bRead}/${bIndices.length}節 (${bp}%)${doneMark}`
       : '聖書データ未読込';
   }
 
-  function rebuildBookSelector() {
+  function rebuildBookSelector(isInitial = false) {
     selBook.innerHTML = '';
     BOOKS.forEach((b, idx) => {
       const opt = document.createElement('option');
-      opt.value = idx; opt.textContent = hasFullData ? `${idx + 1}. ${b.name}` : b.name;
+      opt.value = idx;
+      const doneTag = completedBooks.has(idx) ? ' ★' : '';
+      opt.textContent = hasFullData ? `${idx + 1}. ${b.name}${doneTag}` : b.name;
       selBook.appendChild(opt);
     });
     selBook.value = save.bookIdx;
     populateChapters();
-    renderVerses();
+    renderVerses(isInitial);
   }
 
   function populateChapters() {
@@ -1402,7 +2028,7 @@
     selChap.value = save.chap;
   }
 
-  function renderVerses() {
+  function renderVerses(isInitial = false) {
     versesList.innerHTML = '';
     const list = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
     for (const item of list) {
@@ -1424,28 +2050,27 @@
       versesList.appendChild(div);
     }
     versesList.scrollTop = 0;
-    updateUI();
+    updateUI(isInitial);
   }
 
-  rebuildBookSelector();
+  rebuildBookSelector(true);
 
-  // 起動時にIndexedDBから前回の聖書データを自動復元
   (async () => {
     const cached = await loadBibleFromDB();
     if (cached && Array.isArray(cached.books) && Array.isArray(cached.verses) && cached.verses.length > 0) {
       applyBibleData(cached.books, cached.verses);
-      rebuildBookSelector();
+      rebuildBookSelector(true);
       showToast(`📖 保存済みの聖書データを復元しました（${BOOKS.length}書）`);
     }
   })();
 
   selBook.addEventListener('change', () => {
     save.bookIdx = Number(selBook.value); save.chap = 1;
-    populateChapters(); renderVerses(); saveState();
+    populateChapters(); renderVerses(false); saveState();
   });
   selChap.addEventListener('change', () => {
     save.chap = Number(selChap.value);
-    renderVerses(); saveState();
+    renderVerses(false); saveState();
   });
 
   document.getElementById('btn-bible').addEventListener('click', () => drawer.classList.toggle('open'));
@@ -1467,7 +2092,7 @@
       const { books, verses } = buildDatasetFromBookFiles(entries);
       if (verses.length === 0) throw new Error('有効な節データを読み取れませんでした');
       applyBibleData(books, verses);
-      rebuildBookSelector();
+      rebuildBookSelector(true);
       await saveBibleToDB(books, verses);
       showToast(`📖 ${books.length}書・${verses.length.toLocaleString()}節を読み込みました！`);
       playBlessSound();
@@ -1476,7 +2101,7 @@
     }
   });
 
-  // === テキストファイル複数選択読み込み（保険用） ===
+  // === テキストファイル複数選択読み込み ===
   const fileTxtsInput = document.getElementById('file-txts');
   document.getElementById('btn-load-txts').addEventListener('click', () => fileTxtsInput.click());
   fileTxtsInput.addEventListener('change', async (e) => {
@@ -1496,7 +2121,7 @@
       if (entries.length === 0) throw new Error('nwt_01_Ge_J.txt 形式のファイルが見つかりません');
       const { books, verses } = buildDatasetFromBookFiles(entries);
       applyBibleData(books, verses);
-      rebuildBookSelector();
+      rebuildBookSelector(true);
       await saveBibleToDB(books, verses);
       showToast(`📖 ${books.length}書・${verses.length.toLocaleString()}節を読み込みました！`);
       playBlessSound();
@@ -1534,8 +2159,9 @@
           if (typeof parsed.bookIdx === 'number' && BOOKS[parsed.bookIdx]) save.bookIdx = parsed.bookIdx;
           if (typeof parsed.chap === 'number') save.chap = parsed.chap;
           recountRead();
+          jellies.length = 0;
           saveState();
-          rebuildBookSelector();
+          rebuildBookSelector(true);
           showToast('📥 セーブデータを復元しました');
         } else {
           showToast('節数が一致しません（先に聖書ZIPを読み込んでください）');
@@ -1547,7 +2173,6 @@
     reader.readAsText(file, 'utf-8');
   });
 
-  // 手動入力テスト
   const manualInput = document.getElementById('manual-input');
   const runManual = () => {
     if (!manualInput.value.trim()) return;
@@ -1688,7 +2313,7 @@
     for (let i = 0; i < 16; i++) bubbles.push(new Bubble(rand(40, width - 40), height - rand(0, 120)));
     ripples.push(new Ripple(width * 0.5, height * 0.5, '120, 230, 255'));
     document.getElementById('care-msg').textContent = '水替えをしました！水槽が澄み渡っています';
-    playBlessSound(); updateUI(); saveState();
+    playBlessSound(); updateUI(false); saveState();
   });
 
   document.getElementById('btn-feed').addEventListener('click', () => {
@@ -1696,7 +2321,7 @@
     for (let i = 0; i < 20; i++) planktons.push(new Plankton(rand(40, width - 40), rand(40, height * 0.7)));
     save.dirt = Math.max(0, save.dirt - 0.03);
     document.getElementById('care-msg').textContent = 'エサをまきました！クラゲたちが集まってきます';
-    updateUI();
+    updateUI(false);
   });
 
   const btnSound = document.getElementById('btn-sound');
@@ -1773,6 +2398,105 @@
     if (document.visibilityState === 'hidden') saveState();
   });
 
+  // === 固定36スロット庭園＆真珠の描画 ===
+  function drawGardenAndPearls(time, progress) {
+    const gardenSteps = Math.floor(readCount / 100);
+    const pearlCount = Math.floor((readCount % 100) / 10);
+
+    for (const slot of gardenSlots) {
+      const lv = Math.floor(gardenSteps / TOTAL_GARDEN_SLOTS) + ((gardenSteps % TOTAL_GARDEN_SLOTS) > slot.order ? 1 : 0);
+      if (lv <= 0) continue;
+
+      const x = slot.xRatio * width;
+      const y = getGroundY(x) + 3;
+      const growRatio = Math.min(1, 0.25 + lv * 0.12);
+      const glowLv = Math.max(0, lv - 4);
+
+      if (slot.type === 'seaweed') {
+        const h = slot.maxH * growRatio;
+        const sway = Math.sin(time * 1.4 + slot.phase) * (10 + growRatio * 10);
+        const lum = Math.min(72, 42 + glowLv * 6);
+        ctx.strokeStyle = `hsla(${slot.hue}, 72%, ${lum}%, ${0.35 + Math.min(0.35, lv * 0.05)})`;
+        ctx.lineWidth = 2.2 + growRatio * 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + sway * 0.45, y - h * 0.5, x + sway, y - h);
+        ctx.stroke();
+
+        if (lv >= 5) {
+          const tipX = x + sway, tipY = y - h;
+          const r = 4 + glowLv * 1.5;
+          const g = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, r * 2);
+          g.addColorStop(0, `hsla(${(slot.hue + 25) % 360}, 95%, 82%, ${0.35 + Math.sin(time * 2.5 + slot.phase) * 0.15})`);
+          g.addColorStop(1, `hsla(${slot.hue}, 90%, 60%, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(tipX, tipY, r * 2, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (slot.type === 'coral') {
+        const cr = slot.maxH * growRatio;
+        const cg = ctx.createRadialGradient(x, y, 2, x, y, cr * 1.15);
+        const lum = Math.min(80, 58 + glowLv * 5);
+        cg.addColorStop(0, `hsla(${slot.hue}, 92%, ${lum}%, ${0.40 + Math.min(0.35, lv * 0.05)})`);
+        cg.addColorStop(1, `hsla(${slot.hue}, 90%, 50%, 0)`);
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(x, y, cr * 1.15, Math.PI, 0); ctx.fill();
+
+        if (lv >= 3) {
+          ctx.strokeStyle = `hsla(${slot.hue}, 90%, ${lum + 6}%, 0.48)`;
+          ctx.lineWidth = 1.6;
+          for (let b = 0; b < slot.branches; b++) {
+            const ang = -Math.PI * (0.18 + (b / Math.max(1, slot.branches - 1)) * 0.64);
+            const bx = x + Math.cos(ang) * cr * 0.85;
+            const by = y + Math.sin(ang) * cr * 0.85;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
+            if (lv >= 6) {
+              ctx.fillStyle = `hsla(${(slot.hue + 40) % 360}, 98%, 85%, ${0.5 + 0.3 * Math.sin(time * 3 + b + slot.phase)})`;
+              ctx.beginPath(); ctx.arc(bx, by, 1.8, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+      } else {
+        const ch = slot.maxH * growRatio;
+        const lum = Math.min(86, 62 + glowLv * 6);
+        ctx.fillStyle = `hsla(${slot.hue}, 92%, ${lum}%, ${0.34 + glowLv * 0.07})`;
+        ctx.strokeStyle = `hsla(${slot.hue}, 96%, 86%, 0.55)`;
+        ctx.lineWidth = 1.0;
+        for (let k = -1; k <= 1; k++) {
+          const kh = ch * (k === 0 ? 1 : 0.65);
+          const kw = 3.5 + growRatio * 2.5;
+          const kx = x + k * kw * 1.1;
+          ctx.beginPath();
+          ctx.moveTo(kx - kw * 0.5, y);
+          ctx.lineTo(kx - kw * 0.35 + k * 2, y - kh * 0.72);
+          ctx.lineTo(kx + k * 3, y - kh);
+          ctx.lineTo(kx + kw * 0.35 + k * 2, y - kh * 0.72);
+          ctx.lineTo(kx + kw * 0.5, y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+
+    for (let p = 0; p < pearlCount; p++) {
+      const px = width * (0.30 + (p / 8) * 0.40);
+      const py = getGroundY(px) - 3.5;
+      const shimmer = 0.72 + 0.28 * Math.sin(time * 2.4 + p * 0.9);
+      const hue = 48 + p * 18;
+
+      const pg = ctx.createRadialGradient(px, py, 0.5, px, py, 10);
+      pg.addColorStop(0, `hsla(${hue}, 95%, 90%, ${0.85 * shimmer})`);
+      pg.addColorStop(0.45, `hsla(${hue}, 90%, 72%, ${0.38 * shimmer})`);
+      pg.addColorStop(1, `hsla(${hue}, 90%, 60%, 0)`);
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = `hsla(${hue}, 80%, 94%, ${0.9 * shimmer})`;
+      ctx.beginPath(); ctx.arc(px, py, 2.7, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
   // === メイン描画ループ ===
   let lastTime = performance.now();
   function loop(now) {
@@ -1785,6 +2509,13 @@
 
     if (Math.random() < 0.06) bubbles.push(new Bubble());
     if (planktons.length < 10 && Math.random() < 0.03) planktons.push(new Plankton(rand(30, width - 30), rand(30, height - 40)));
+
+    updateNextLifecycle(progress, dt, time);
+    updateMoonEvent(dt, time);
+    if (fadingStrobila) {
+      fadingStrobila.life -= dt * 0.25;
+      if (fadingStrobila.life <= 0) fadingStrobila = null;
+    }
 
     ctx.globalCompositeOperation = 'source-over';
     const d = save.dirt;
@@ -1801,13 +2532,24 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width + 2, height + 2);
 
-    if (progress >= 0.5) {
-      const rayAlpha = Math.min(0.14, (progress - 0.45) * 0.22) * (1 - d * 0.7);
+    // 満月／皆既月食の背景描画
+    const moonInfo = drawMoonBackdrop(time);
+
+    // 水面からの光の筋（通常進捗 ＋ 月光）
+    if (progress >= 0.15 || moonInfo.alpha > 0) {
+      const baseRay = progress >= 0.15 ? Math.min(0.14, (progress - 0.10) * 0.16) * (1 - d * 0.7) : 0;
+      const moonRay = moonInfo.alpha * 0.12;
+      const rayAlpha = Math.max(baseRay, moonRay);
+      const ec = moonInfo.eclipseDeep;
+      const rCol = Math.round(140 + ec * 95);
+      const gCol = Math.round(230 - ec * 120);
+      const bCol = Math.round(255 - ec * 125);
+
       for (let i = 0; i < 4; i++) {
         const rx = width * (0.18 + i * 0.22) + Math.sin(time * 0.3 + i) * 35;
         const rg = ctx.createLinearGradient(rx, 0, rx + 90, height * 0.85);
-        rg.addColorStop(0, `rgba(140, 230, 255, ${rayAlpha})`);
-        rg.addColorStop(1, 'rgba(140, 230, 255, 0)');
+        rg.addColorStop(0, `rgba(${rCol}, ${gCol}, ${bCol}, ${rayAlpha})`);
+        rg.addColorStop(1, `rgba(${rCol}, ${gCol}, ${bCol}, 0)`);
         ctx.fillStyle = rg;
         ctx.beginPath();
         ctx.moveTo(rx - 30, 0); ctx.lineTo(rx + 45, 0);
@@ -1816,37 +2558,21 @@
       }
     }
 
-    if (progress >= 0.05) {
-      ctx.fillStyle = `rgba(4, 15, 28, ${Math.min(0.9, progress * 3)})`;
-      ctx.beginPath();
-      ctx.moveTo(0, height);
-      for (let x = 0; x <= width + 40; x += 40) {
-        const hill = Math.sin(x * 0.008) * 18 + Math.cos(x * 0.021) * 10;
-        ctx.lineTo(x, height - 22 - hill);
-      }
-      ctx.lineTo(width, height); ctx.closePath(); ctx.fill();
+    // 海底の丘
+    const groundAlpha = Math.min(0.92, 0.32 + progress * 2.5);
+    ctx.fillStyle = `rgba(4, 15, 28, ${groundAlpha})`;
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = 0; x <= width + 40; x += 24) {
+      ctx.lineTo(x, getGroundY(x));
     }
+    ctx.lineTo(width, height); ctx.closePath(); ctx.fill();
 
-    for (const sw of seaweeds) {
-      if (progress < sw.unlock) continue;
-      const bx = sw.xRatio * width, by = height - 10;
-      const sway = Math.sin(time * 1.4 + sw.phase) * 18;
-      ctx.strokeStyle = `hsla(${sw.hue}, 70%, 45%, 0.42)`;
-      ctx.lineWidth = 4; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(bx + sway * 0.5, by - sw.h * 0.5, bx + sway, by - sw.h);
-      ctx.stroke();
-    }
+    // 固定36スロット庭園＆真珠
+    drawGardenAndPearls(time, progress);
 
-    for (const co of corals) {
-      if (progress < co.unlock) continue;
-      const cx = co.xRatio * width, cy = height - 12;
-      const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, co.r);
-      cg.addColorStop(0, `hsla(${co.hue}, 90%, 65%, 0.45)`);
-      cg.addColorStop(1, `hsla(${co.hue}, 90%, 50%, 0)`);
-      ctx.fillStyle = cg;
-      ctx.beginPath(); ctx.arc(cx, cy, co.r, Math.PI, 0); ctx.fill();
-    }
+    // 2匹目以降の誕生前ライフサイクル
+    drawNextLifecycle(time);
 
     if (d > 0.05) {
       ctx.fillStyle = `rgba(120, 145, 70, ${d * 0.35})`;
@@ -1871,6 +2597,14 @@
     for (const f of fish) { f.update(dt, time); f.draw(); }
 
     ctx.globalCompositeOperation = 'lighter';
+    for (let i = coralEggs.length - 1; i >= 0; i--) {
+      coralEggs[i].update(dt, time);
+      if (coralEggs[i].life <= 0) coralEggs.splice(i, 1); else coralEggs[i].draw();
+    }
+    for (let i = ascensions.length - 1; i >= 0; i--) {
+      ascensions[i].update(dt, time);
+      if (ascensions[i].life <= 0) ascensions.splice(i, 1); else ascensions[i].draw();
+    }
     for (let i = planktons.length - 1; i >= 0; i--) {
       planktons[i].update(dt, time);
       if (planktons[i].life <= 0) planktons.splice(i, 1); else planktons[i].draw(time);
@@ -1883,6 +2617,9 @@
     if (Math.random() < 0.05) {
       const waterPct = Math.round((1 - save.dirt) * 100);
       barWater.style.width = `${waterPct}%`;
+      if (nextLife.label) {
+        statsTank.textContent = `クラゲ: ${jellies.length}匹 | 水質: ${waterPct}% | ${nextLife.label}`;
+      }
     }
 
     requestAnimationFrame(loop);
