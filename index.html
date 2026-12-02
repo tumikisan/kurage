@@ -481,6 +481,7 @@
   };
   let readCount = 0;
 
+ // 手書きの単語置換は持たず、機械的な文字種統一だけを行う
   function normalizeText(str) {
     return str
       .replace(/[「」『』（）()、。，．,.!！?？\s\u3000・･―‐－—\-＊*＋+；;：:’‘“”"'´`]/g, '')
@@ -488,29 +489,12 @@
       .replace(/[\u30a1-\u30f6]/g, s => String.fromCharCode(s.charCodeAt(0) - 0x60))
       .replace(/(?:う゛|ゔ)ぁ/g, 'ば').replace(/(?:う゛|ゔ)ぃ/g, 'び')
       .replace(/(?:う゛|ゔ)ぇ/g, 'べ').replace(/(?:う゛|ゔ)ぉ/g, 'ぼ')
-      .replace(/う゛|ゔ/g, 'ぶ')
-      .replace(/初めに|始めに/g, 'はじめに')
-      .replace(/創造|想像/g, 'そうぞう')
-      .replace(/全て/g, 'すべて')
-      .replace(/人々/g, 'ひとびと')
-      .replace(/[造作創]っ/g, 'つくっ').replace(/[造作創]ら/g, 'つくら')
-      .replace(/[造作創]り/g, 'つくり').replace(/[造作創]る/g, 'つくる')
-      .replace(/[言云]っ/g, 'いっ').replace(/[言云]わ/g, 'いわ')
-      .replace(/[言云]い/g, 'いい').replace(/[言云]う/g, 'いう')
-      .replace(/見た/g, 'みた').replace(/見て/g, 'みて').replace(/見る/g, 'みる')
-      .replace(/[聞聴]いた/g, 'きいた').replace(/[聞聴]き/g, 'きき').replace(/[聞聴]く/g, 'きく')
-      .replace(/神([はがをのにともへや])/g, 'かみ$1')
-      .replace(/主([はがをのにともへや])/g, 'しゅ$1')
-      .replace(/人([はがをのにともへや])/g, 'ひと$1')
-      .replace(/天([はがをのにともへや])/g, 'てん$1')
-      .replace(/地([はがをのにともへや])/g, 'ち$1')
-      .replace(/光([はがをのにともへや])/g, 'ひかり$1')
-      .replace(/闇([はがをのにともへや])/g, 'やみ$1')
-      .replace(/水([はがをのにともへや])/g, 'みず$1')
-      .replace(/事([はがをのにともへや])/g, 'こと$1')
-      .replace(/物([はがをのにともへや])/g, 'もの$1')
-      .replace(/時([はがをのにともへや])/g, 'とき$1')
-      .replace(/所([はがをのにともへや])/g, 'ところ$1');
+      .replace(/う゛|ゔ/g, 'ぶ');
+  }
+
+  // 連続する漢字の塊を「#」に抽象化したひらがな骨格を作る
+  function toKanaSkeleton(normStr) {
+    return normStr.replace(/[\u4E00-\u9FFF\u3400-\u4DBF々ヶ〆]+/g, '#');
   }
 
   function applyBibleData(customBooks, customVerses) {
@@ -536,7 +520,13 @@
       const [b, c, v, t] = VERSES[i];
       const key = b + '-' + c;
       if (!chapterMap.has(key)) chapterMap.set(key, []);
-      const item = { idx: i, b, c, v, text: t, norm: normalizeText(t) };
+     const norm = normalizeText(t);
+      const item = {
+        idx: i, b, c, v, text: t,
+        norm,
+        skel: toKanaSkeleton(norm),
+        kanaLen: toKanaSkeleton(norm).replace(/#/g, '').length
+      };
       chapterMap.get(key).push(item);
       if (bookVerseRange[b]) bookVerseRange[b].push(i);
     }
@@ -1957,47 +1947,73 @@
     return hit / total;
   }
 
+  let lastReadCursorInChap = -1; // 現在章で最後に認識した位置の目安
+
   function matchSpokenText(rawSpoken) {
     if (!hasFullData) return;
     const spoken = normalizeText(rawSpoken);
     if (spoken.length < 3) return;
+    const spokenSkel = toKanaSkeleton(spoken);
 
     const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
+
+    // 次に読む可能性が最も高い位置（最後に読んだ次の節、または章内の最初の未読節）
+    let expectedPos = curList.findIndex(x => x.idx === lastReadCursorInChap);
+    if (expectedPos >= 0) {
+      expectedPos += 1;
+    } else {
+      expectedPos = curList.findIndex(x => save.readMask[x.idx] === 0);
+    }
+
     let matchedCount = 0;
 
-    for (const item of curList) {
+    for (let idxInChap = 0; idxInChap < curList.length; idxInChap++) {
+      const item = curList[idxInChap];
       const target = item.norm;
       if (target.length < 3) continue;
 
-      // 直近の発話ウィンドウ（節の長さの約2.2倍＋余白）だけを切り出して判定
       const winLen = Math.max(36, Math.floor(target.length * 2.2) + 24);
       const win = spoken.slice(-winLen);
 
+      let isHit = false;
       if (win.includes(target)) {
-        markVerseRead(item.idx, 'マイク朗読');
-        matchedCount++;
-        continue;
+        isHit = true;
+      } else {
+        const minSpoken = Math.min(8, Math.max(4, Math.floor(target.length * 0.55)));
+        if (win.length >= minSpoken) {
+          const cov = calcBigramCoverage(target, win);
+          const threshold = target.length <= 12 ? 0.60 : (target.length <= 28 ? 0.52 : 0.46);
+          if (cov >= threshold) isHit = true;
+        }
       }
 
-      // 言い直し・漢字変換ズレを許容する2-gram一致率
-      const minSpoken = Math.min(8, Math.max(4, Math.floor(target.length * 0.55)));
-      if (win.length < minSpoken) continue;
+      // 通常の文字一致で外れても、「次の1〜2節」かつ「ひらがな成分が6文字以上」なら骨格で救済
+      const isNextExpected = expectedPos >= 0 && idxInChap >= expectedPos && idxInChap <= expectedPos + 2;
+      if (!isHit && isNextExpected && item.kanaLen >= 6) {
+        const skelWin = spokenSkel.slice(-Math.max(30, Math.floor(item.skel.length * 2.2) + 16));
+        if (skelWin.includes(item.skel)) {
+          isHit = true;
+        } else if (skelWin.length >= Math.floor(item.skel.length * 0.6)) {
+          const skelCov = calcBigramCoverage(item.skel, skelWin);
+          if (skelCov >= 0.72) isHit = true;
+        }
+      }
 
-      const cov = calcBigramCoverage(target, win);
-      const threshold = target.length <= 12 ? 0.60 : (target.length <= 28 ? 0.52 : 0.46);
-      if (cov >= threshold) {
+      if (isHit) {
+        lastReadCursorInChap = item.idx;
         markVerseRead(item.idx, 'マイク朗読');
         matchedCount++;
       }
     }
     if (matchedCount > 0) return;
 
-    // 他の章にいる場合のフォールバック（誤爆防止のため末尾長め＆厳しめ判定）
+    // 他の章へのフォールバック
     if (spoken.length >= 12) {
       const tail = spoken.slice(-140);
       for (const [, list] of chapterMap) {
         for (const item of list) {
           if (item.norm.length >= 10 && tail.includes(item.norm)) {
+            lastReadCursorInChap = item.idx;
             markVerseRead(item.idx, 'マイク朗読');
             return;
           }
@@ -2265,6 +2281,7 @@
     r.lang = 'ja-JP';
     r.continuous = !isIOS;
     r.interimResults = true;
+    r.maxAlternatives = 5; // 変換候補を最大5つ受け取る
 
     r.onstart = () => {
       isRecognizing = true;
@@ -2302,6 +2319,16 @@
       const combined = speechFinalBuf + normalizeText(speechInterimBuf);
       if (combined.length >= 3) {
         matchSpokenText(combined);
+      }
+      // 第2候補以降（別の漢字変換候補）でも照合を試みる
+      const latestRes = event.results[event.results.length - 1];
+      if (latestRes && latestRes.length > 1) {
+        for (let a = 1; a < latestRes.length; a++) {
+          const alt = latestRes[a].transcript;
+          if (alt && alt.trim()) {
+            matchSpokenText(speechFinalBuf + normalizeText(alt));
+          }
+        }
       }
     };
 
