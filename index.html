@@ -2064,6 +2064,44 @@
     return { hitCount, newCount };
   }
 
+	// ↑ この直前にある function matchSingleChapterList(...) { ... } の終わり
+
+  function getFocusGuardItems(curList, nextList) {
+    const items = [];
+    const curPos = curList.findIndex(x => x.idx === lastReadCursorInChap);
+    if (curPos >= 0) {
+      items.push(curList[curPos]); // 後半を読み続けている最中の保護
+      if (curList[curPos + 1]) items.push(curList[curPos + 1]);
+      if (curList[curPos + 2]) items.push(curList[curPos + 2]);
+      if (curPos + 2 >= curList.length && nextList[0]) items.push(nextList[0]);
+    } else {
+      const firstUnread = curList.findIndex(x => save.readMask[x.idx] === 0);
+      const base = firstUnread >= 0 ? firstUnread : 0;
+      if (curList[base]) items.push(curList[base]);
+      if (curList[base + 1]) items.push(curList[base + 1]);
+    }
+    return items;
+  }
+
+  function hasRecentMatch(guardItems, recentSpoken, recentSkel, latestChunk) {
+    for (const item of guardItems) {
+      const target = item.norm;
+      if (target.length < 3) continue;
+
+      if (latestChunk.length >= 10 && target.includes(latestChunk)) return true;
+      if (recentSpoken.includes(target)) return true;
+
+      const minSpoken = Math.min(8, Math.max(4, Math.floor(target.length * 0.55)));
+      if (recentSpoken.length >= minSpoken) {
+        const cov = calcBigramCoverage(target, recentSpoken);
+        const threshold = target.length <= 12 ? 0.60 : (target.length <= 28 ? 0.52 : 0.46);
+        if (cov >= threshold) return true;
+      }
+      if (item.kanaLen >= 6 && recentSkel.includes(item.skel)) return true;
+    }
+    return false;
+  }
+
   function matchSpokenText(rawSpoken) {
     if (!hasFullData) return;
     const spoken = normalizeText(rawSpoken);
@@ -2077,31 +2115,39 @@
 
     // 2. 現在の章で新規既読がなければ、次の章（章またぎ）も高精度で判定
     const nextKey = getNextChapterKey(save.bookIdx, save.chap);
-    let nextRes = { hitCount: 0, newCount: 0 };
-    if (nextKey) {
-      const nextList = chapterMap.get(nextKey) || [];
-      nextRes = matchSingleChapterList(nextList, spoken, spokenSkel);
+    const nextList = nextKey ? (chapterMap.get(nextKey) || []) : [];
+    if (nextList.length > 0) {
+      const nextRes = matchSingleChapterList(nextList, spoken, spokenSkel);
       if (nextRes.newCount > 0) return;
     }
 
-    // 3. 現在の章・次の章のどちらにも全く一致しなかったときだけ全章フォールバック
-    if (curRes.hitCount === 0 && nextRes.hitCount === 0 && spoken.length >= 10) {
-      const tail = spoken.slice(-160);
-      const tailSkel = spokenSkel.slice(-160);
-      for (const [, list] of chapterMap) {
-        for (const item of list) {
-          const hitNorm = item.norm.length >= 10 && tail.includes(item.norm);
-          const hitSkel = item.kanaLen >= 10 && item.skel.length >= 14 && tailSkel.includes(item.skel);
-          if (hitNorm || hitSkel) {
-            syncActiveChapter(item.b, item.c);
-            lastReadCursorInChap = item.idx;
-            markVerseRead(item.idx, 'マイク朗読');
-            return;
+    // 3. 直近の節〜次の1〜2節に一致していなければ、他章フォールバックを実行
+    if (spoken.length >= 10) {
+      const recentSpoken = spoken.slice(-32);
+      const recentSkel = spokenSkel.slice(-32);
+      const latestChunk = spoken.slice(-10);
+      const guardItems = getFocusGuardItems(curList, nextList);
+
+      if (!hasRecentMatch(guardItems, recentSpoken, recentSkel, latestChunk)) {
+        const tail = spoken.slice(-140);
+        const tailSkel = spokenSkel.slice(-140);
+        for (const [, list] of chapterMap) {
+          for (const item of list) {
+            const hitNorm = item.norm.length >= 10 && tail.includes(item.norm);
+            const hitSkel = item.kanaLen >= 10 && item.skel.length >= 14 && tailSkel.includes(item.skel);
+            if (hitNorm || hitSkel) {
+              syncActiveChapter(item.b, item.c);
+              lastReadCursorInChap = item.idx;
+              markVerseRead(item.idx, 'マイク朗読');
+              return;
+            }
           }
         }
       }
     }
   }
+
+  // ↓ この直後に // === UI更新＆聖書パネル構築 === が続く
 
   // === UI更新＆聖書パネル構築 ===
   const statsBible = document.getElementById('stats-bible');
