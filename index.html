@@ -173,6 +173,7 @@
     <div class="bar-bg"><div id="bar-pearl" class="bar-fill bar-pearl"></div></div>
     <div id="stats-tank" style="margin-top:4px;">クラゲ: 1匹 | 水質: 100%</div>
     <div class="bar-bg"><div id="bar-water" class="bar-fill bar-water" style="width:100%"></div></div>
+	<div id="mic-live" class="sub-stat" style="display:none; color:#ff9ec0; white-space:nowrap; overflow:hidden; margin-top:4px;">🎤 音声待機中...</div>
   </div>
 </div>
 
@@ -601,11 +602,34 @@
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const angleDiff = (t, c) => Math.atan2(Math.sin(t - c), Math.cos(t - c));
 
-  function getGroundY(x) {
-    const hill = Math.sin(x * 0.008) * 18 + Math.cos(x * 0.021) * 10;
-    return height - 22 - hill;
+  const uiInsets = { top: 120, bottom: 90, topBarRight: 360 };
+  function updateUIInsets() {
+    const topPanel = document.querySelector('#top-bar .progress-wrap');
+    const botBar = document.getElementById('bottom-bar');
+    if (topPanel) {
+      const r = topPanel.getBoundingClientRect();
+      uiInsets.top = r.bottom;
+      uiInsets.topBarRight = r.right;
+	const toast = document.getElementById('speech-toast');
+	if (toast) toast.style.top = `${Math.ceil(uiInsets.top + 8)}px`;
+    }
+    if (botBar) {
+      const r = botBar.getBoundingClientRect();
+      uiInsets.bottom = Math.max(60, height - r.top);
+      // ついでにスマホで聖書パネルが下部UIに重ならないよう自動調整
+      const drawerEl = document.getElementById('bible-drawer');
+      if (drawerEl) {
+        drawerEl.style.bottom = `${Math.ceil(uiInsets.bottom + 8)}px`;
+      }
+    }
   }
 
+  function getGroundY(x) {
+    const hill = Math.sin(x * 0.008) * 18 + Math.cos(x * 0.021) * 10;
+    // hillの最大の谷(-28px)でも #bottom-bar より上に来るように配置
+    const base = Math.max(height * 0.55, height - uiInsets.bottom - 34);
+    return base - hill;
+  }
   let audioCtx = null, soundEnabled = false;
   const SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
 
@@ -794,9 +818,11 @@
     const fadeOut = clamp((moonEvent.duration - moonEvent.elapsed) / 4.5, 0, 1);
     const alpha = Math.min(fadeIn, fadeOut);
 
-    const mx = width * 0.72;
-    const my = clamp(height * 0.17, 68, 130);
     const mr = clamp(Math.min(width, height) * 0.068, 28, 52);
+    const mx = width * 0.72;
+    const overlapsTopPanel = (mx - mr * 1.4) < uiInsets.topBarRight;
+    const minMoonY = overlapsTopPanel ? (uiInsets.top + mr + 16) : Math.max(68, mr + 18);
+    const my = clamp(height * 0.17, minMoonY, Math.max(minMoonY, height * 0.36));
 
     // 皆既月食の影の進行度（0: 満月 -> 1: 皆既食最大 -> 0: 満月に戻る）
     let eclipseDeep = 0;
@@ -918,10 +944,11 @@
       this.vy += Math.cos(time * 1.2 + this.phase) * 6 * dt;
       this.vx *= 0.96; this.vy *= 0.96;
       this.x += this.vx * dt; this.y += this.vy * dt;
+      const maxY = getGroundY(this.x) - 10;
       if (this.x < 10) this.vx += 15 * dt;
       if (this.x > width - 10) this.vx -= 15 * dt;
       if (this.y < 10) this.vy += 15 * dt;
-      if (this.y > height - 20) this.vy -= 15 * dt;
+      if (this.y > maxY) this.vy -= 18 * dt;
     }
     draw(time) {
       const a = (0.45 + 0.45 * Math.sin(time * 4 + this.phase)) * Math.min(1, this.life / 3);
@@ -1330,12 +1357,14 @@
       }
 
       const margin = 95;
-      if (this.x < margin || this.x > width - margin || this.y < margin || this.y > height - margin) {
-        const ca = Math.atan2(height * 0.46 - this.y, width * 0.5 - this.x);
+      const topLimit = Math.min(height * 0.35, uiInsets.top + 12);
+      const groundLimit = getGroundY(this.x) - 24;
+      if (this.x < margin || this.x > width - margin || this.y < topLimit + 45 || this.y > groundLimit - 45) {
+        const ca = Math.atan2((topLimit + groundLimit) * 0.48 - this.y, width * 0.5 - this.x);
         if (this.x < 35) this.vx += 20 * dt;
         if (this.x > width - 35) this.vx -= 20 * dt;
-        if (this.y < 35) this.vy += 20 * dt;
-        if (this.y > height - 45) this.vy -= 22 * dt;
+        if (this.y < topLimit) this.vy += 20 * dt;
+        if (this.y > groundLimit) this.vy -= 22 * dt;
         turnTorque += angleDiff(ca, this.angle) * 0.65;
       }
 
@@ -1826,6 +1855,7 @@
       j.x = clamp(j.x, 40, Math.max(40, width - 40));
       j.y = clamp(j.y, 40, Math.max(40, height - 40));
     }
+	updateUIInsets();
   }
   window.addEventListener('resize', resize);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
@@ -1966,26 +1996,32 @@
 
   let lastReadCursorInChap = -1; // 現在章で最後に認識した位置の目安
 
-  function matchSpokenText(rawSpoken) {
-    if (!hasFullData) return;
-    const spoken = normalizeText(rawSpoken);
-    if (spoken.length < 3) return;
-    const spokenSkel = toKanaSkeleton(spoken);
+  function getNextChapterKey(b, c) {
+    if (!BOOKS[b]) return null;
+    if (c < BOOKS[b].chapters) return b + '-' + (c + 1);
+    if (b + 1 < BOOKS.length) return (b + 1) + '-1';
+    return null;
+  }
 
-    const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
+  function syncActiveChapter(b, c) {
+    if (save.bookIdx === b && save.chap === c) return;
+    save.bookIdx = b;
+    save.chap = c;
+    lastReadCursorInChap = -1;
+    selBook.value = b;
+    populateChapters();
+    renderVerses(false);
+    saveState();
+  }
 
-    // 次に読む可能性が最も高い位置（最後に読んだ次の節、または章内の最初の未読節）
-    let expectedPos = curList.findIndex(x => x.idx === lastReadCursorInChap);
-    if (expectedPos >= 0) {
-      expectedPos += 1;
-    } else {
-      expectedPos = curList.findIndex(x => save.readMask[x.idx] === 0);
-    }
+  function matchSingleChapterList(list, spoken, spokenSkel) {
+    let expectedPos = list.findIndex(x => x.idx === lastReadCursorInChap);
+    expectedPos = expectedPos >= 0 ? expectedPos + 1 : list.findIndex(x => save.readMask[x.idx] === 0);
 
-    let matchedCount = 0;
-
-    for (let idxInChap = 0; idxInChap < curList.length; idxInChap++) {
-      const item = curList[idxInChap];
+    let hitCount = 0;
+    let newCount = 0;
+    for (let idxInChap = 0; idxInChap < list.length; idxInChap++) {
+      const item = list[idxInChap];
       const target = item.norm;
       if (target.length < 3) continue;
 
@@ -2004,7 +2040,6 @@
         }
       }
 
-      // 通常の文字一致で外れても、「次の1〜2節」かつ「ひらがな成分が6文字以上」なら骨格で救済
       const isExpected0 = expectedPos >= 0 && idxInChap === expectedPos;
       const isExpected1 = expectedPos >= 0 && idxInChap === expectedPos + 1;
       if (!isHit && (isExpected0 || isExpected1) && item.kanaLen >= 6) {
@@ -2018,19 +2053,47 @@
       }
 
       if (isHit) {
+        const wasUnread = save.readMask[item.idx] === 0;
+        syncActiveChapter(item.b, item.c);
         lastReadCursorInChap = item.idx;
         markVerseRead(item.idx, 'マイク朗読');
-        matchedCount++;
+        hitCount++;
+        if (wasUnread) newCount++;
       }
     }
-    if (matchedCount > 0) return;
+    return { hitCount, newCount };
+  }
 
-    // 他の章へのフォールバック
-    if (spoken.length >= 12) {
-      const tail = spoken.slice(-140);
+  function matchSpokenText(rawSpoken) {
+    if (!hasFullData) return;
+    const spoken = normalizeText(rawSpoken);
+    if (spoken.length < 3) return;
+    const spokenSkel = toKanaSkeleton(spoken);
+
+    // 1. 現在の章を高精度で判定（新規既読が付いたらここで終了）
+    const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
+    const curRes = matchSingleChapterList(curList, spoken, spokenSkel);
+    if (curRes.newCount > 0) return;
+
+    // 2. 現在の章で新規既読がなければ、次の章（章またぎ）も高精度で判定
+    const nextKey = getNextChapterKey(save.bookIdx, save.chap);
+    let nextRes = { hitCount: 0, newCount: 0 };
+    if (nextKey) {
+      const nextList = chapterMap.get(nextKey) || [];
+      nextRes = matchSingleChapterList(nextList, spoken, spokenSkel);
+      if (nextRes.newCount > 0) return;
+    }
+
+    // 3. 現在の章・次の章のどちらにも全く一致しなかったときだけ全章フォールバック
+    if (curRes.hitCount === 0 && nextRes.hitCount === 0 && spoken.length >= 10) {
+      const tail = spoken.slice(-160);
+      const tailSkel = spokenSkel.slice(-160);
       for (const [, list] of chapterMap) {
         for (const item of list) {
-          if (item.norm.length >= 10 && tail.includes(item.norm)) {
+          const hitNorm = item.norm.length >= 10 && tail.includes(item.norm);
+          const hitSkel = item.kanaLen >= 10 && item.skel.length >= 14 && tailSkel.includes(item.skel);
+          if (hitNorm || hitSkel) {
+            syncActiveChapter(item.b, item.c);
             lastReadCursorInChap = item.idx;
             markVerseRead(item.idx, 'マイク朗読');
             return;
@@ -2088,6 +2151,7 @@
     document.getElementById('book-progress').textContent = hasFullData
       ? `${BOOKS[save.bookIdx].name} 既読: ${bRead}/${bIndices.length}節 (${bp}%)${doneMark}`
       : '聖書データ未読込';
+	updateUIInsets();
   }
 
   function rebuildBookSelector(isInitial = false) {
@@ -2335,9 +2399,12 @@ selChap.addEventListener('change', () => {
       }
       speechInterimBuf = interim;
 
-      const latestDisplay = interim.trim() || (event.results[event.results.length - 1]?.[0]?.transcript || '').trim();
+      // createRecognizer() の r.onresult 内を変更
+      const latestDisplay = (interim || event.results[event.results.length - 1]?.[0]?.transcript || '')
+        .replace(/\s+/g, '');
       if (latestDisplay) {
-        showToast(`🎤 ${latestDisplay}`);
+        const tailText = latestDisplay.length > 12 ? '…' + latestDisplay.slice(-12) : latestDisplay;
+        if (micLive) micLive.textContent = `🎤 ${tailText}`;
         for (const j of jellies) j.glow = Math.max(j.glow, 0.45);
       }
 
@@ -2396,14 +2463,12 @@ selChap.addEventListener('change', () => {
       if (!rec) rec = createRecognizer();
       lastSessionTime = Date.now();
       rec.start();
-      if (isUserGesture) showToast('🎤 マイクに向かって朗読してください');
     } catch (e) {
       isRecognizing = false;
       rec = null;
       if (micActive) scheduleMicRestart(500);
     }
   }
-
   // 認識がサイレント停止した場合のウォッチドッグ（2.5秒ごとに監視）
   setInterval(() => {
     if (!micActive) return;
@@ -2413,9 +2478,16 @@ selChap.addEventListener('change', () => {
     }
   }, 2500);
 
+const micLive = document.getElementById('mic-live');
+  // updateMicBtn() を変更
   function updateMicBtn() {
     btnMic.textContent = micActive ? '🎤 朗読: ON' : '🎤 朗読: OFF';
     btnMic.classList.toggle('mic-on', micActive);
+    if (micLive) {
+      micLive.style.display = micActive ? 'block' : 'none';
+      micLive.textContent = micActive ? `🎤 待機中（${BOOKS[save.bookIdx]?.name || ''} ${save.chap}章）` : '';
+      updateUIInsets();
+    }
   }
 
   btnMic.addEventListener('click', () => {
@@ -2591,7 +2663,7 @@ selChap.addEventListener('change', () => {
   window.addEventListener('blur', () => { activePointerId = null; });
 
   for (let i = 0; i < 40; i++) dirtSpecks.push({ x: rand(0, width), y: rand(0, height), r: rand(1.5, 4), p: rand(0, 6) });
-  for (let i = 0; i < 12; i++) planktons.push(new Plankton(rand(40, width - 40), rand(40, height - 60)));
+  for (let i = 0; i < 12; i++) planktons.push(new Plankton(rand(40, width - 40), rand(40, height * 0.65)));
 
   setInterval(saveState, 15000);
   document.addEventListener('visibilitychange', () => {
@@ -2681,7 +2753,7 @@ selChap.addEventListener('change', () => {
 
     for (let p = 0; p < pearlCount; p++) {
       const px = width * (0.30 + (p / 8) * 0.40);
-      const py = getGroundY(px) - 3.5;
+      const py = getGroundY(px) - 6;
       const shimmer = 0.72 + 0.28 * Math.sin(time * 2.4 + p * 0.9);
       const hue = 48 + p * 18;
 
@@ -2708,7 +2780,7 @@ selChap.addEventListener('change', () => {
     save.dirt = Math.min(1, save.dirt + dt * 0.00018);
 
     if (Math.random() < 0.06) bubbles.push(new Bubble());
-    if (planktons.length < 10 && Math.random() < 0.03) planktons.push(new Plankton(rand(30, width - 30), rand(30, height - 40)));
+    if (planktons.length < 10 && Math.random() < 0.03) planktons.push(new Plankton(rand(30, width - 30), rand(30, height * 0.65)));
 
     updateNextLifecycle(progress, dt, time);
     updateMoonEvent(dt, time);
