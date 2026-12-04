@@ -2102,7 +2102,7 @@
     return false;
   }
 
-  function matchSpokenText(rawSpoken) {
+  function matchSpokenText(rawSpoken, allowFallback = true) {
     if (!hasFullData) return;
     const spoken = normalizeText(rawSpoken);
     if (spoken.length < 3) return;
@@ -2122,7 +2122,7 @@
     }
 
     // 3. 直近の節〜次の1〜2節に一致していなければ、他章フォールバックを実行
-    if (spoken.length >= 10) {
+    if (allowFallback && spoken.length >= 10) {
       const recentSpoken = spoken.slice(-32);
       const recentSkel = spokenSkel.slice(-32);
       const latestChunk = spoken.slice(-10);
@@ -2454,17 +2454,24 @@ selChap.addEventListener('change', () => {
         for (const j of jellies) j.glow = Math.max(j.glow, 0.45);
       }
 
-      const combined = speechFinalBuf + normalizeText(speechInterimBuf);
+      // r.onresult 内を変更
+      const normInterim = normalizeText(speechInterimBuf);
+      const combined = speechFinalBuf + normInterim;
+      const tried = new Set();
       if (combined.length >= 3) {
-        matchSpokenText(combined);
+        tried.add(combined);
+        matchSpokenText(combined, true);
       }
-      // 第2候補以降（別の漢字変換候補）でも照合を試みる
+      // 第2候補以降は同じ章・次の章の救済のみ（重複文字列はスキップ）
       const latestRes = event.results[event.results.length - 1];
       if (latestRes && latestRes.length > 1) {
         for (let a = 1; a < latestRes.length; a++) {
           const alt = latestRes[a].transcript;
-          if (alt && alt.trim()) {
-            matchSpokenText(speechFinalBuf + normalizeText(alt));
+          if (!alt || !alt.trim()) continue;
+          const altCombined = speechFinalBuf + normalizeText(alt);
+          if (!tried.has(altCombined)) {
+            tried.add(altCombined);
+            matchSpokenText(altCombined, false);
           }
         }
       }
