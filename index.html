@@ -212,6 +212,14 @@
       bottom: calc(max(10px, env(safe-area-inset-bottom)) + 98px);
     }
   }
+ .mini-spin {
+    display: inline-block; width: 10px; height: 10px;
+    border: 2px solid rgba(123, 232, 255, 0.28);
+    border-top-color: #7be8ff; border-radius: 50%;
+    animation: kurage-spin 0.75s linear infinite;
+    vertical-align: -1px; margin-right: 5px;
+  }
+  @keyframes kurage-spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
@@ -231,6 +239,7 @@
       <button id="btn-zukan" type="button" class="mini-btn">🐋 図鑑 0/12</button>
     </div>
     <div id="mic-live" class="sub-stat" style="display:none; color:#ff9ec0; white-space:nowrap; overflow:hidden; margin-top:4px;">🎤 音声待機中...</div>
+   <div id="mic-search" class="sub-stat" style="display:none; color:#7be8ff; white-space:nowrap; overflow:hidden; margin-top:2px;"></div>
   </div>
 </div>
 
@@ -3108,6 +3117,127 @@
     return false;
   }
 
+  const micSearchEl = document.getElementById('mic-search');
+  let fallbackSearchId = 0;
+  let fallbackHideTimer = null;
+
+  function setSearchStatus(html, autoHideMs = 0) {
+    clearTimeout(fallbackHideTimer);
+    if (!micSearchEl) return;
+    if (!html) {
+      micSearchEl.style.display = 'none';
+      micSearchEl.innerHTML = '';
+    } else {
+      micSearchEl.style.display = 'block';
+      micSearchEl.innerHTML = html;
+      if (autoHideMs > 0) {
+        fallbackHideTimer = setTimeout(() => {
+          micSearchEl.style.display = 'none';
+          micSearchEl.innerHTML = '';
+          updateUIInsets();
+        }, autoHideMs);
+      }
+    }
+    updateUIInsets();
+  }
+
+  function cancelFallbackSearch() {
+    fallbackSearchId++;
+    setSearchStatus('');
+  }
+
+  function startFallbackSearch(spoken, spokenSkel) {
+    const myId = ++fallbackSearchId;
+    const tailSkel = spokenSkel.slice(-180);
+
+    const tailBgSet = new Set();
+    for (let k = 0; k < tailSkel.length - 1; k++) {
+      tailBgSet.add((tailSkel.charCodeAt(k) << 16) | tailSkel.charCodeAt(k + 1));
+    }
+
+    const chapterLists = Array.from(chapterMap.values());
+    const totalChaps = chapterLists.length;
+    const CHUNK_SIZE = 80;
+
+    let chapIdx = 0;
+    let bestItem = null;
+    let bestPrevItem = null;
+    let bestScore = 0;
+
+    setSearchStatus('<span class="mini-spin"></span>別の箇所を探索中...');
+
+    function processChunk() {
+      if (myId !== fallbackSearchId) return;
+
+      const endIdx = Math.min(totalChaps, chapIdx + CHUNK_SIZE);
+      for (; chapIdx < endIdx; chapIdx++) {
+        const list = chapterLists[chapIdx];
+        let prevItem = null;
+        let prevHits = 0;
+
+        for (let i = 0; i < list.length; i++) {
+          const item = list[i];
+          const codes = item.bgCodes;
+          const total = codes.length;
+          let hits = 0;
+          for (let k = 0; k < total; k++) {
+            if (tailBgSet.has(codes[k])) hits++;
+          }
+
+          // A. 単節 80% 判定
+          if (item.kanaLen >= 14 && item.skel.length >= 20 && (item.kanaLen / item.skel.length) >= 0.50) {
+            if (total > 0 && (hits / total) >= 0.80) {
+              const score = calcBestWindowScore(item.skel, tailSkel);
+              if (score >= 0.80 && score > bestScore) {
+                bestScore = score;
+                bestItem = item;
+                bestPrevItem = null;
+              }
+            }
+          }
+
+          // B. 2節セット 70% 判定
+          if (prevItem && spoken.length >= 22) {
+            const pairKana = prevItem.kanaLen + item.kanaLen;
+            const pairLen = prevItem.skel.length + item.skel.length;
+            if (pairKana >= 18 && pairLen >= 26 && (pairKana / pairLen) >= 0.50) {
+              const pairTotal = prevItem.bgCodes.length + total + 1;
+              if ((prevHits + hits + 1) / pairTotal >= 0.70) {
+                const pairSkel = prevItem.skel + item.skel;
+                const pairScore = calcBestWindowScore(pairSkel, tailSkel);
+                const weighted = pairScore >= 0.70 ? pairScore + 0.05 : 0;
+                if (weighted > bestScore) {
+                  bestScore = weighted;
+                  bestItem = item;
+                  bestPrevItem = prevItem;
+                }
+              }
+            }
+          }
+
+          prevItem = item;
+          prevHits = hits;
+        }
+      }
+
+      if (chapIdx < totalChaps) {
+        setTimeout(processChunk, 0);
+      } else {
+        if (bestItem) {
+          setSearchStatus('✨ 該当箇所へ移動しました', 2200);
+          syncActiveChapter(bestItem.b, bestItem.c);
+          if (bestPrevItem) markVerseRead(bestPrevItem.idx, 'マイク朗読');
+          lastReadCursorInChap = bestItem.idx;
+          markVerseRead(bestItem.idx, 'マイク朗読');
+        } else {
+          setSearchStatus('');
+        }
+      }
+    }
+
+    requestAnimationFrame(() => setTimeout(processChunk, 0));
+  }
+
   function matchSpokenText(rawSpoken, allowFallback = true, isFinal = true) {
     if (!hasFullData) return;
     const spoken = normalizeText(rawSpoken);
@@ -3116,13 +3246,19 @@
 
     const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
     const curRes = matchSingleChapterList(curList, spoken, spokenSkel);
-    if (curRes.newCount > 0) return;
+    if (curRes.newCount > 0) {
+      cancelFallbackSearch();
+      return;
+    }
 
     const nextKey = getNextChapterKey(save.bookIdx, save.chap);
     const nextList = nextKey ? (chapterMap.get(nextKey) || []) : [];
     if (nextList.length > 0) {
       const nextRes = matchSingleChapterList(nextList, spoken, spokenSkel);
-      if (nextRes.newCount > 0) return;
+      if (nextRes.newCount > 0) {
+        cancelFallbackSearch();
+        return;
+      }
     }
 
     if (allowFallback && isFinal && spoken.length >= 14) {
@@ -3132,76 +3268,7 @@
       const guardItems = getFocusGuardItems(curList, nextList);
 
       if (!hasRecentMatch(guardItems, recentSpoken, recentSkel, latestChunk)) {
-        const tailSkel = spokenSkel.slice(-180);
-
-        // 発話の2-gram集合を1回だけ生成（見逃しゼロの高速フィルタ用）
-        const tailBgSet = new Set();
-        for (let k = 0; k < tailSkel.length - 1; k++) {
-          tailBgSet.add((tailSkel.charCodeAt(k) << 16) | tailSkel.charCodeAt(k + 1));
-        }
-
-        let bestItem = null;
-        let bestPrevItem = null;
-        let bestScore = 0;
-
-        for (const [, list] of chapterMap) {
-          // 1周で各節の粗一致数を計算しながら、単節80%と2節セット70%を同時判定
-          let prevItem = null;
-          let prevHits = 0;
-
-          for (let i = 0; i < list.length; i++) {
-            const item = list[i];
-            const codes = item.bgCodes;
-            const total = codes.length;
-            let hits = 0;
-            for (let k = 0; k < total; k++) {
-              if (tailBgSet.has(codes[k])) hits++;
-            }
-
-            // A. 単節 80% 判定（短文・漢字だらけは除外）
-            if (item.kanaLen >= 14 && item.skel.length >= 20 && (item.kanaLen / item.skel.length) >= 0.50) {
-              if (total > 0 && (hits / total) >= 0.80) {
-                const score = calcBestWindowScore(item.skel, tailSkel);
-                if (score >= 0.80 && score > bestScore) {
-                  bestScore = score;
-                  bestItem = item;
-                  bestPrevItem = null;
-                }
-              }
-            }
-
-            // B. 2節セット 70% 判定（境界の1ペアは+1で見逃し防止）
-            if (prevItem && spoken.length >= 22) {
-              const pairKana = prevItem.kanaLen + item.kanaLen;
-              const pairLen = prevItem.skel.length + item.skel.length;
-              if (pairKana >= 18 && pairLen >= 26 && (pairKana / pairLen) >= 0.50) {
-                const pairTotal = prevItem.bgCodes.length + total + 1;
-                if ((prevHits + hits + 1) / pairTotal >= 0.70) {
-                  const pairSkel = prevItem.skel + item.skel;
-                  const pairScore = calcBestWindowScore(pairSkel, tailSkel);
-                  // 2節セットは信頼度が高いため +0.05 の優先ボーナス
-                  const weighted = pairScore >= 0.70 ? pairScore + 0.05 : 0;
-                  if (weighted > bestScore) {
-                    bestScore = weighted;
-                    bestItem = item;
-                    bestPrevItem = prevItem;
-                  }
-                }
-              }
-            }
-
-            prevItem = item;
-            prevHits = hits;
-          }
-        }
-
-        if (bestItem) {
-          syncActiveChapter(bestItem.b, bestItem.c);
-          if (bestPrevItem) markVerseRead(bestPrevItem.idx, 'マイク朗読');
-          lastReadCursorInChap = bestItem.idx;
-          markVerseRead(bestItem.idx, 'マイク朗読');
-          return;
-        }
+        startFallbackSearch(spoken, spokenSkel);
       }
     }
   }
