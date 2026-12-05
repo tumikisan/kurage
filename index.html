@@ -561,7 +561,14 @@
       .replace(/[\u30a1-\u30f6]/g, s => String.fromCharCode(s.charCodeAt(0) - 0x60))
       .replace(/(?:う゛|ゔ)ぁ/g, 'ば').replace(/(?:う゛|ゔ)ぃ/g, 'び')
       .replace(/(?:う゛|ゔ)ぇ/g, 'べ').replace(/(?:う゛|ゔ)ぉ/g, 'ぼ')
-      .replace(/う゛|ゔ/g, 'ぶ');
+      .replace(/う゛|ゔ/g, 'ぶ')
+      .replace(/私たち|私達/g, 'わたしたち')
+      .replace(/私/g, 'わたし')
+      .replace(/全て/g, 'すべて')
+      .replace(/子供|子ども/g, 'こども')
+      .replace(/人々/g, 'ひとびと')
+      .replace(/人達/g, 'ひとたち')
+      .replace(/貴方/g, 'あなた');
   }
 
   function toKanaSkeleton(normStr) {
@@ -593,13 +600,16 @@
       if (!chapterMap.has(key)) chapterMap.set(key, []);
       const norm = normalizeText(t);
       const skel = toKanaSkeleton(norm);
-      const anchorMatch = skel.match(/[^#]{4}/);
+      const bgCodes = new Uint32Array(Math.max(0, skel.length - 1));
+      for (let k = 0; k < skel.length - 1; k++) {
+        bgCodes[k] = (skel.charCodeAt(k) << 16) | skel.charCodeAt(k + 1);
+      }
       const item = {
         idx: i, b, c, v, text: t,
         norm,
         skel,
         kanaLen: skel.replace(/#/g, '').length,
-        anchor: anchorMatch ? anchorMatch[0] : null
+        bgCodes
       };
       chapterMap.get(key).push(item);
       if (bookVerseRange[b]) bookVerseRange[b].push(i);
@@ -2975,6 +2985,23 @@
     return hit / total;
   }
 
+ function calcBestWindowScore(target, text) {
+    if (text.includes(target)) return 1.0;
+    const winLen = Math.floor(target.length * 1.45) + 12;
+    if (text.length <= winLen) {
+      return calcBigramCoverage(target, text);
+    }
+    const step = Math.max(6, Math.floor(target.length * 0.3));
+    let best = 0;
+    for (let start = 0; start < text.length; start += step) {
+      const end = Math.min(text.length, start + winLen);
+      const s = calcBigramCoverage(target, text.slice(start, end));
+      if (s > best) best = s;
+      if (end === text.length) break;
+    }
+    return best;
+  }
+
   let lastReadCursorInChap = -1;
 
   function getNextChapterKey(b, c) {
@@ -3098,50 +3125,79 @@
       if (nextRes.newCount > 0) return;
     }
 
-    if (allowFallback && isFinal && spoken.length >= 10) {
+    if (allowFallback && isFinal && spoken.length >= 14) {
       const recentSpoken = spoken.slice(-32);
       const recentSkel = spokenSkel.slice(-32);
       const latestChunk = spoken.slice(-10);
       const guardItems = getFocusGuardItems(curList, nextList);
 
       if (!hasRecentMatch(guardItems, recentSpoken, recentSkel, latestChunk)) {
-        const tail = spoken.slice(-160);
-        const tailSkel = spokenSkel.slice(-160);
+        const tailSkel = spokenSkel.slice(-180);
+
+        // 発話の2-gram集合を1回だけ生成（見逃しゼロの高速フィルタ用）
+        const tailBgSet = new Set();
+        for (let k = 0; k < tailSkel.length - 1; k++) {
+          tailBgSet.add((tailSkel.charCodeAt(k) << 16) | tailSkel.charCodeAt(k + 1));
+        }
+
         let bestItem = null;
+        let bestPrevItem = null;
         let bestScore = 0;
 
         for (const [, list] of chapterMap) {
-          for (const item of list) {
-            // A. 漢字込み10文字以上の完全一致（短い節でも正確なら拾う）
-            if (item.norm.length >= 10 && tail.includes(item.norm)) {
-              syncActiveChapter(item.b, item.c);
-              lastReadCursorInChap = item.idx;
-              markVerseRead(item.idx, 'マイク朗読');
-              return;
+          // 1周で各節の粗一致数を計算しながら、単節80%と2節セット70%を同時判定
+          let prevItem = null;
+          let prevHits = 0;
+
+          for (let i = 0; i < list.length; i++) {
+            const item = list[i];
+            const codes = item.bgCodes;
+            const total = codes.length;
+            let hits = 0;
+            for (let k = 0; k < total; k++) {
+              if (tailBgSet.has(codes[k])) hits++;
             }
 
-            // B. ひらがな骨格での90%一致探索（18文字以上の発話時のみ）
-            if (spoken.length < 18) continue;
-            if (item.kanaLen < 16 || item.skel.length < 22) continue;
-            if (item.kanaLen / item.skel.length < 0.55) continue;
-            if (item.anchor && !tailSkel.includes(item.anchor)) continue;
-
-            const winLen = Math.floor(item.skel.length * 1.35) + 8;
-            const winSkel = tailSkel.slice(-winLen);
-
-            const score = winSkel.includes(item.skel)
-              ? 1.0
-              : calcBigramCoverage(item.skel, winSkel);
-
-            if (score >= 0.90 && score > bestScore) {
-              bestScore = score;
-              bestItem = item;
+            // A. 単節 80% 判定（短文・漢字だらけは除外）
+            if (item.kanaLen >= 14 && item.skel.length >= 20 && (item.kanaLen / item.skel.length) >= 0.50) {
+              if (total > 0 && (hits / total) >= 0.80) {
+                const score = calcBestWindowScore(item.skel, tailSkel);
+                if (score >= 0.80 && score > bestScore) {
+                  bestScore = score;
+                  bestItem = item;
+                  bestPrevItem = null;
+                }
+              }
             }
+
+            // B. 2節セット 70% 判定（境界の1ペアは+1で見逃し防止）
+            if (prevItem && spoken.length >= 22) {
+              const pairKana = prevItem.kanaLen + item.kanaLen;
+              const pairLen = prevItem.skel.length + item.skel.length;
+              if (pairKana >= 18 && pairLen >= 26 && (pairKana / pairLen) >= 0.50) {
+                const pairTotal = prevItem.bgCodes.length + total + 1;
+                if ((prevHits + hits + 1) / pairTotal >= 0.70) {
+                  const pairSkel = prevItem.skel + item.skel;
+                  const pairScore = calcBestWindowScore(pairSkel, tailSkel);
+                  // 2節セットは信頼度が高いため +0.05 の優先ボーナス
+                  const weighted = pairScore >= 0.70 ? pairScore + 0.05 : 0;
+                  if (weighted > bestScore) {
+                    bestScore = weighted;
+                    bestItem = item;
+                    bestPrevItem = prevItem;
+                  }
+                }
+              }
+            }
+
+            prevItem = item;
+            prevHits = hits;
           }
         }
 
         if (bestItem) {
           syncActiveChapter(bestItem.b, bestItem.c);
+          if (bestPrevItem) markVerseRead(bestPrevItem.idx, 'マイク朗読');
           lastReadCursorInChap = bestItem.idx;
           markVerseRead(bestItem.idx, 'マイク朗読');
           return;
