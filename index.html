@@ -3095,7 +3095,7 @@
       if (nextRes.newCount > 0) return;
     }
 
-    if (allowFallback && spoken.length >= 10) {
+    if (allowFallback && isFinal && spoken.length >= 18) {
       const recentSpoken = spoken.slice(-32);
       const recentSkel = spokenSkel.slice(-32);
       const latestChunk = spoken.slice(-10);
@@ -3103,22 +3103,44 @@
 
       if (!hasRecentMatch(guardItems, recentSpoken, recentSkel, latestChunk)) {
         const tail = spoken.slice(-140);
-        const tailSkel = spokenSkel.slice(-140);
-        for (const [, list] of chapterMap) {
-          for (const item of list) {
-            const hitNorm = item.norm.length >= 10 && tail.includes(item.norm);
-            const hitSkel = item.kanaLen >= 10 && item.skel.length >= 14 && tailSkel.includes(item.skel);
-            if (hitNorm || hitSkel) {
-              syncActiveChapter(item.b, item.c);
-              lastReadCursorInChap = item.idx;
-              markVerseRead(item.idx, 'マイク朗読');
-              return;
-            }
-          }
-        }
+        const tailSkel = spokenSkel.slice(-160);
+  let bestItem = null;
+  let bestScore = 0;
+
+  for (const [, list] of chapterMap) {
+    for (const item of list) {
+      // 1. 漢字だらけ・短すぎる節は対象外
+      if (item.kanaLen < 16 || item.skel.length < 22) continue;
+      if (item.kanaLen / item.skel.length < 0.55) continue;
+
+      // 2. 高速フィルタ（ひらがな4文字すら一致しないなら90%はあり得ない）
+      if (item.anchor && !tailSkel.includes(item.anchor)) continue;
+
+      // 3. 節の長さに合わせた局所ウィンドウで90%判定（かき集め防止）
+      const winLen = Math.floor(item.skel.length * 1.35) + 8;
+      const winSkel = tailSkel.slice(-winLen);
+
+      let score = 0;
+      if (winSkel.includes(item.skel)) {
+        score = 1.0;
+      } else {
+        score = calcBigramCoverage(item.skel, winSkel);
+      }
+
+      if (score >= 0.90 && score > bestScore) {
+        bestScore = score;
+        bestItem = item;
       }
     }
   }
+
+  if (bestItem) {
+    syncActiveChapter(bestItem.b, bestItem.c);
+    lastReadCursorInChap = bestItem.idx;
+    markVerseRead(bestItem.idx, 'マイク朗読');
+    return;
+  }
+}
 
   // === 図鑑UI管理 ===
   const zukanModal = document.getElementById('zukan-modal');
