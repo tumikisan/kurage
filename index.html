@@ -213,11 +213,10 @@
     }
   }
  .mini-spin {
-    display: inline-block; width: 10px; height: 10px;
-    border: 2px solid rgba(123, 232, 255, 0.28);
-    border-top-color: #7be8ff; border-radius: 50%;
+    display: block; width: 13px; height: 13px;
+    border: 2px solid rgba(255, 226, 138, 0.30);
+    border-top-color: #ffe28a; border-radius: 50%;
     animation: kurage-spin 0.75s linear infinite;
-    vertical-align: -1px; margin-right: 5px;
   }
   @keyframes kurage-spin { to { transform: rotate(360deg); } }
 </style>
@@ -238,8 +237,10 @@
       <span id="guest-status" class="sub-stat">回遊ゲスト: 静かな深海</span>
       <button id="btn-zukan" type="button" class="mini-btn">🐋 図鑑 0/12</button>
     </div>
-    <div id="mic-live" class="sub-stat" style="display:none; color:#ff9ec0; white-space:nowrap; overflow:hidden; margin-top:4px;">🎤 音声待機中...</div>
-   <div id="mic-search" class="sub-stat" style="display:none; color:#7be8ff; white-space:nowrap; overflow:hidden; margin-top:2px;"></div>
+    <div style="display:flex; align-items:center; gap:8px; margin-top:4px;">
+      <div id="mic-live" class="sub-stat" style="display:none; color:#ff9ec0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0; margin-top:0;">🎤 音声待機中...</div>
+      <div id="mic-search" style="display:none; flex-shrink:0;"></div>
+    </div>
   </div>
 </div>
 
@@ -2970,6 +2971,7 @@
 
   // === 朗読マッチング ===
   let speechFinalBuf = '';
+ let unmatchedFinalBuf = ''; 
   let speechInterimBuf = '';
   let lastSpeechAt = 0;
 
@@ -3109,7 +3111,7 @@
       const minSpoken = Math.min(8, Math.max(4, Math.floor(target.length * 0.55)));
       if (recentSpoken.length >= minSpoken) {
         const cov = calcBigramCoverage(target, recentSpoken);
-        const threshold = target.length <= 12 ? 0.60 : (target.length <= 28 ? 0.52 : 0.46);
+        const threshold = target.length <= 12 ? 0.72 : 0.65;
         if (cov >= threshold) return true;
       }
       if (item.kanaLen >= 6 && recentSkel.includes(item.skel)) return true;
@@ -3120,6 +3122,10 @@
   const micSearchEl = document.getElementById('mic-search');
   let fallbackSearchId = 0;
   let fallbackHideTimer = null;
+  let isFallbackSearching = false;
+  let lastFallbackEndAt = 0;
+  let lastFallbackLen = 0;
+  let pendingFallbackArgs = null;
 
   function setSearchStatus(html, autoHideMs = 0) {
     clearTimeout(fallbackHideTimer);
@@ -3143,13 +3149,20 @@
 
   function cancelFallbackSearch() {
     fallbackSearchId++;
+    isFallbackSearching = false;
+    pendingFallbackArgs = null;
+    lastFallbackLen = 0;
     setSearchStatus('');
   }
 
-  function startFallbackSearch(spoken, spokenSkel) {
+  function startFallbackSearch(spoken, spokenSkel, triggerLen) {
     const myId = ++fallbackSearchId;
-    const tailSkel = spokenSkel.slice(-180);
+    const searchStartedAt = Date.now();
+    isFallbackSearching = true;
+    lastFallbackLen = triggerLen;
+    pendingFallbackArgs = null;
 
+    const tailSkel = spokenSkel.slice(-180);
     const tailBgSet = new Set();
     for (let k = 0; k < tailSkel.length - 1; k++) {
       tailBgSet.add((tailSkel.charCodeAt(k) << 16) | tailSkel.charCodeAt(k + 1));
@@ -3164,7 +3177,7 @@
     let bestPrevItem = null;
     let bestScore = 0;
 
-    setSearchStatus('<span class="mini-spin"></span>別の箇所を探索中...');
+    setSearchStatus('<span class="mini-spin"></span>');
 
     function processChunk() {
       if (myId !== fallbackSearchId) return;
@@ -3223,14 +3236,31 @@
       if (chapIdx < totalChaps) {
         setTimeout(processChunk, 0);
       } else {
+        isFallbackSearching = false;
+        lastFallbackEndAt = Date.now();
+
         if (bestItem) {
-          setSearchStatus('✨ 該当箇所へ移動しました', 2200);
+          pendingFallbackArgs = null;
+          unmatchedFinalBuf = '';
+          lastFallbackLen = 0;
+          setSearchStatus('');
           syncActiveChapter(bestItem.b, bestItem.c);
           if (bestPrevItem) markVerseRead(bestPrevItem.idx, 'マイク朗読');
           lastReadCursorInChap = bestItem.idx;
           markVerseRead(bestItem.idx, 'マイク朗読');
+        } else if (pendingFallbackArgs) {
+          // 探索中に確定文が来ていたら、すぐ最新文字列で1回だけ再探索
+          const nextArgs = pendingFallbackArgs;
+          pendingFallbackArgs = null;
+          startFallbackSearch(nextArgs.spoken, nextArgs.spokenSkel, nextArgs.triggerLen);
         } else {
-          setSearchStatus('');
+          // 速く終わっても最低 450ms はスピナーを見せてから消す
+          const remain = Math.max(0, 450 - (Date.now() - searchStartedAt));
+          if (remain > 0) {
+            setSearchStatus('<span class="mini-spin"></span>', remain);
+          } else {
+            setSearchStatus('');
+          }
         }
       }
     }
@@ -3246,6 +3276,7 @@
 
     const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
     const curRes = matchSingleChapterList(curList, spoken, spokenSkel);
+    if (curRes.hitCount > 0) unmatchedFinalBuf = ''; // ★既読・未読問わずヒットしたらリセット
     if (curRes.newCount > 0) {
       cancelFallbackSearch();
       return;
@@ -3255,20 +3286,34 @@
     const nextList = nextKey ? (chapterMap.get(nextKey) || []) : [];
     if (nextList.length > 0) {
       const nextRes = matchSingleChapterList(nextList, spoken, spokenSkel);
+      if (nextRes.hitCount > 0) unmatchedFinalBuf = ''; // ★追加
       if (nextRes.newCount > 0) {
         cancelFallbackSearch();
         return;
       }
     }
 
-    if (allowFallback && isFinal && spoken.length >= 14) {
+    // 発話中は「未ヒットの蓄積文字数」、確定・手動入力時はその文字数で 20文字以上なら開始
+    const normInterimLen = normalizeText(speechInterimBuf).length;
+    const triggerLen = Math.max(isFinal ? spoken.length : 0, unmatchedFinalBuf.length + normInterimLen);
+
+    if (allowFallback && triggerLen >= 20) {
       const recentSpoken = spoken.slice(-32);
       const recentSkel = spokenSkel.slice(-32);
       const latestChunk = spoken.slice(-10);
       const guardItems = getFocusGuardItems(curList, nextList);
 
       if (!hasRecentMatch(guardItems, recentSpoken, recentSkel, latestChunk)) {
-        startFallbackSearch(spoken, spokenSkel);
+        if (isFallbackSearching) {
+          // 探索中は途中結果で中断せず、確定文が来た場合だけ完了後に再探索予約
+          if (isFinal) pendingFallbackArgs = { spoken, spokenSkel, triggerLen };
+          return;
+        }
+        // 発話中の連続発火を抑える（前回完了から700ms以上経過 かつ +8文字以上増えた時のみ）
+        if (!isFinal && (Date.now() - lastFallbackEndAt < 700 || triggerLen < lastFallbackLen + 8)) {
+          return;
+        }
+        startFallbackSearch(spoken, spokenSkel, triggerLen);
       }
     }
   }
@@ -3447,12 +3492,14 @@
 
   selBook.addEventListener('change', () => {
     save.bookIdx = Number(selBook.value); save.chap = 1;
-    lastReadCursorInChap = -1; speechFinalBuf = ''; speechInterimBuf = '';
+    lastReadCursorInChap = -1; speechFinalBuf = ''; unmatchedFinalBuf = ''; speechInterimBuf = '';
+    cancelFallbackSearch();
     populateChapters(); renderVerses(false); saveState();
   });
   selChap.addEventListener('change', () => {
     save.chap = Number(selChap.value);
-    lastReadCursorInChap = -1; speechFinalBuf = ''; speechInterimBuf = '';
+    lastReadCursorInChap = -1; speechFinalBuf = ''; unmatchedFinalBuf = ''; speechInterimBuf = '';
+    cancelFallbackSearch();
     renderVerses(false); saveState();
   });
 
@@ -3610,8 +3657,10 @@
       if (r !== rec) return;
       lastSessionTime = Date.now();
       const now = Date.now();
+      // r.onresult 内：
       if (now - lastSpeechAt > 20000) {
         speechFinalBuf = '';
+        unmatchedFinalBuf = '';
       }
       lastSpeechAt = now;
 
@@ -3623,7 +3672,9 @@
         if (res.isFinal) {
           if (t.trim()) {
             hasFinal = true;
-            speechFinalBuf = (speechFinalBuf + normalizeText(t)).slice(-240);
+            const nt = normalizeText(t);
+            speechFinalBuf = (speechFinalBuf + nt).slice(-240);
+            unmatchedFinalBuf = (unmatchedFinalBuf + nt).slice(-240);
           }
         } else {
           interim += t;
@@ -3677,8 +3728,11 @@
     r.onend = () => {
       if (r !== rec) return;
       isRecognizing = false;
+      // r.onend 内：
       if (speechInterimBuf.trim()) {
-        speechFinalBuf = (speechFinalBuf + normalizeText(speechInterimBuf)).slice(-240);
+        const nt = normalizeText(speechInterimBuf);
+        speechFinalBuf = (speechFinalBuf + nt).slice(-240);
+        unmatchedFinalBuf = (unmatchedFinalBuf + nt).slice(-240);
         speechInterimBuf = '';
         matchSpokenText(speechFinalBuf);
       }
@@ -3734,11 +3788,13 @@
     clearTimeout(restartTimer);
     if (micActive) {
       speechFinalBuf = '';
+      unmatchedFinalBuf = '';
       speechInterimBuf = '';
       rec = createRecognizer();
       startRecognizer(true);
     } else {
       isRecognizing = false;
+      cancelFallbackSearch();
       try { if (rec) rec.stop(); } catch (e) {}
       rec = null;
     }
