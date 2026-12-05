@@ -3033,53 +3033,91 @@
     saveState();
   }
 
-  function matchSingleChapterList(list, spoken, spokenSkel) {
+  function calcVerseMatchScore(item, spoken, spokenSkel, isExpected, allowSkel, skelThresh) {
+    const target = item.norm;
+    if (target.length < 3) return 0;
+
+    const winLen = Math.max(36, Math.floor(target.length * 2.2) + 24);
+    const win = spoken.slice(-winLen);
+
+    if (win.includes(target)) return 1.0;
+
+    const minSpoken = Math.min(8, Math.max(4, Math.floor(target.length * 0.55)));
+    if (win.length >= minSpoken) {
+      const cov = calcBigramCoverage(target, win);
+      // 次の節（期待位置）は緩め、同章内の他節は誤爆防止で厳しめ
+      const threshold = isExpected
+        ? (target.length <= 12 ? 0.60 : (target.length <= 28 ? 0.52 : 0.46))
+        : (target.length <= 12 ? 0.85 : 0.76);
+      if (cov >= threshold) return cov;
+    }
+
+    if (allowSkel && item.kanaLen >= 6) {
+      const skelWin = spokenSkel.slice(-Math.max(30, Math.floor(item.skel.length * 2.2) + 16));
+      if (skelWin.includes(item.skel)) return 0.95;
+      if (skelWin.length >= Math.floor(item.skel.length * 0.65)) {
+        const skelCov = calcBigramCoverage(item.skel, skelWin);
+        if (skelCov >= skelThresh) return skelCov;
+      }
+    }
+    return 0;
+  }
+
+  function matchSingleChapterList(list, spoken, spokenSkel, allowExpectedRelaxed = true) {
     let expectedPos = list.findIndex(x => x.idx === lastReadCursorInChap);
     expectedPos = expectedPos >= 0 ? expectedPos + 1 : list.findIndex(x => save.readMask[x.idx] === 0);
 
     let hitCount = 0;
     let newCount = 0;
+
+    // ① 最優先：今の節の「次の節」から順番にチェック
+    if (allowExpectedRelaxed && expectedPos >= 0) {
+      let pos = expectedPos;
+      for (let step = 0; step < 5 && pos < list.length; step++) {
+        const item = list[pos];
+        const skelThresh = step === 0 ? 0.72 : 0.84;
+        const score = calcVerseMatchScore(item, spoken, spokenSkel, true, step <= 1, skelThresh);
+        if (score > 0) {
+          const wasUnread = save.readMask[item.idx] === 0;
+          syncActiveChapter(item.b, item.c);
+          lastReadCursorInChap = item.idx;
+          markVerseRead(item.idx, 'マイク朗読');
+          hitCount++;
+          if (wasUnread) newCount++;
+          pos++; // 続けて読まれている次の節も連続で拾う
+        } else if (step === 0 && hitCount === 0) {
+          pos++; // 次の節が不発だった時だけ、1つ飛ばし(expectedPos+1)も試す
+        } else {
+          break;
+        }
+      }
+      if (hitCount > 0) return { hitCount, newCount };
+    }
+
+    // ② 次点：次の節に当たらなかった時のみ、同章内の他節を厳格基準で1件だけ拾う
+    let bestItem = null;
+    let bestScore = 0;
     for (let idxInChap = 0; idxInChap < list.length; idxInChap++) {
       const item = list[idxInChap];
-      const target = item.norm;
-      if (target.length < 3) continue;
-
-      const winLen = Math.max(36, Math.floor(target.length * 2.2) + 24);
-      const win = spoken.slice(-winLen);
-
-      let isHit = false;
-      if (win.includes(target)) {
-        isHit = true;
-      } else {
-        const minSpoken = Math.min(8, Math.max(4, Math.floor(target.length * 0.55)));
-        if (win.length >= minSpoken) {
-          const cov = calcBigramCoverage(target, win);
-          const threshold = target.length <= 12 ? 0.60 : (target.length <= 28 ? 0.52 : 0.46);
-          if (cov >= threshold) isHit = true;
+      const score = calcVerseMatchScore(item, spoken, spokenSkel, false, false, 1.0);
+      if (score > 0) {
+        const weighted = score + (save.readMask[item.idx] === 0 ? 0.2 : 0);
+        if (weighted > bestScore) {
+          bestScore = weighted;
+          bestItem = item;
         }
-      }
-
-      const isExpected0 = expectedPos >= 0 && idxInChap === expectedPos;
-      const isExpected1 = expectedPos >= 0 && idxInChap === expectedPos + 1;
-      if (!isHit && (isExpected0 || isExpected1) && item.kanaLen >= 6) {
-        const skelWin = spokenSkel.slice(-Math.max(30, Math.floor(item.skel.length * 2.2) + 16));
-        if (skelWin.includes(item.skel)) {
-          isHit = true;
-        } else if (skelWin.length >= Math.floor(item.skel.length * 0.65)) {
-          const skelCov = calcBigramCoverage(item.skel, skelWin);
-          if (skelCov >= (isExpected0 ? 0.72 : 0.84)) isHit = true;
-        }
-      }
-
-      if (isHit) {
-        const wasUnread = save.readMask[item.idx] === 0;
-        syncActiveChapter(item.b, item.c);
-        lastReadCursorInChap = item.idx;
-        markVerseRead(item.idx, 'マイク朗読');
-        hitCount++;
-        if (wasUnread) newCount++;
       }
     }
+
+    if (bestItem) {
+      const wasUnread = save.readMask[bestItem.idx] === 0;
+      syncActiveChapter(bestItem.b, bestItem.c);
+      lastReadCursorInChap = bestItem.idx;
+      markVerseRead(bestItem.idx, 'マイク朗読');
+      hitCount++;
+      if (wasUnread) newCount++;
+    }
+
     return { hitCount, newCount };
   }
 
@@ -3275,18 +3313,21 @@
     const spokenSkel = toKanaSkeleton(spoken);
 
     const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
-    const curRes = matchSingleChapterList(curList, spoken, spokenSkel);
-    if (curRes.hitCount > 0) unmatchedFinalBuf = ''; // ★既読・未読問わずヒットしたらリセット
+    const curRes = matchSingleChapterList(curList, spoken, spokenSkel, true);
+    if (curRes.hitCount > 0) unmatchedFinalBuf = '';
     if (curRes.newCount > 0) {
       cancelFallbackSearch();
       return;
     }
 
+    // ③ 次の章（今の章の終盤2節以内にいる時だけ、次章の先頭節を「次の節」扱いで緩く許容）
     const nextKey = getNextChapterKey(save.bookIdx, save.chap);
     const nextList = nextKey ? (chapterMap.get(nextKey) || []) : [];
     if (nextList.length > 0) {
-      const nextRes = matchSingleChapterList(nextList, spoken, spokenSkel);
-      if (nextRes.hitCount > 0) unmatchedFinalBuf = ''; // ★追加
+      const curPos = curList.findIndex(x => x.idx === lastReadCursorInChap);
+      const nearEnd = curList.length === 0 || (curPos >= 0 && curPos >= curList.length - 2) || curList.every(x => save.readMask[x.idx] === 1);
+      const nextRes = matchSingleChapterList(nextList, spoken, spokenSkel, nearEnd);
+      if (nextRes.hitCount > 0) unmatchedFinalBuf = '';
       if (nextRes.newCount > 0) {
         cancelFallbackSearch();
         return;
