@@ -825,7 +825,7 @@
     { rate: 1.00, species: 'comb', hue: 145, name: 'エデン（祝福のクシクラゲ）' }
   ];
 
-  // === 固定36スロットの海底庭園（海藻の群生10・枝サンゴ10・イソギンチャク8・発光結晶8） ===
+  // === 固定36スロットの海底庭園（海藻の群生10・枝サンゴ10・イソギンチャク8・熱水チムニー8） ===
   // ※形状データは起動時に1回だけ事前計算し、毎フレームの演算負荷を抑えます
   const TOTAL_GARDEN_SLOTS = 36;
   const SLOT_ORDER = [
@@ -834,16 +834,15 @@
     16, 2, 24, 10, 35, 5, 20, 13, 28, 17, 23, 32
   ];
   const SLOT_TYPES_DIST = [
-    'seaweed', 'coral', 'anemone', 'seaweed', 'crystal', 'coral',
-    'seaweed', 'anemone', 'coral', 'crystal', 'seaweed', 'coral',
-    'anemone', 'seaweed', 'crystal', 'coral', 'seaweed', 'anemone',
-    'coral', 'crystal', 'seaweed', 'anemone', 'coral', 'crystal',
-    'seaweed', 'coral', 'anemone', 'crystal', 'seaweed', 'coral',
-    'anemone', 'crystal', 'seaweed', 'coral', 'anemone', 'crystal'
+    'seaweed', 'coral', 'anemone', 'seaweed', 'chimney', 'coral',
+    'seaweed', 'anemone', 'coral', 'chimney', 'seaweed', 'coral',
+    'anemone', 'seaweed', 'chimney', 'coral', 'seaweed', 'anemone',
+    'coral', 'chimney', 'seaweed', 'anemone', 'coral', 'chimney',
+    'seaweed', 'coral', 'anemone', 'chimney', 'seaweed', 'coral',
+    'anemone', 'chimney', 'seaweed', 'coral', 'anemone', 'chimney'
   ];
 
   function buildPrecomputedBranches(count) {
-    // 枝サンゴ（ミドリイシ風の密生分岐）のローカル座標を事前生成
     const branches = [];
     for (let i = 0; i < count; i++) {
       const spread = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
@@ -855,7 +854,6 @@
       const y2 = Math.sin(baseAng + rand(-0.18, 0.18)) * len1;
       branches.push({ x0: spread * 4, y0: 0, x1, y1, x2, y2, w: rand(2.2, 3.4), tipR: rand(1.4, 2.2) });
 
-      // 小枝の分岐
       if (Math.random() < 0.78) {
         const subAng = baseAng + (spread >= 0 ? 0.34 : -0.34) + rand(-0.12, 0.12);
         const subLen = rand(10, 18);
@@ -865,6 +863,45 @@
       }
     }
     return branches;
+  }
+
+  function buildPrecomputedChimneySpires() {
+    // レベルに応じて増える3本の尖塔（Lv1で中央1本、Lv2で2本、Lv3以降で3本群立）
+    const configs = [
+      { ox: 0, baseW: rand(10, 13), maxH: rand(56, 76), minLv: 1 },
+      { ox: -12, baseW: rand(7.5, 9.5), maxH: rand(36, 52), minLv: 2 },
+      { ox: 12, baseW: rand(7.0, 9.0), maxH: rand(32, 46), minLv: 3 }
+    ];
+    return configs.map((cfg, idx) => {
+      const steps = 6;
+      const jaggedL = [], jaggedR = [];
+      for (let s = 0; s <= steps; s++) {
+        const yr = s / steps;
+        const taper = 1 - yr * 0.80;
+        jaggedL.push({ yr, wr: taper + (s > 0 && s < steps ? rand(-0.14, 0.18) : 0) });
+        jaggedR.push({ yr, wr: taper + (s > 0 && s < steps ? rand(-0.14, 0.18) : 0) });
+      }
+      // 表面のゴツゴツ鉱物パッチ（0:暗灰岩, 1:白鉱物, 2:根元の赤茶酸化鉄）
+      const patches = Array.from({ length: 9 }, (_, p) => {
+        const yr = rand(0.06, 0.88);
+        const tone = yr < 0.34 ? (Math.random() < 0.72 ? 2 : 0) : (Math.random() < 0.52 ? 1 : 0);
+        return {
+          yr,
+          xr: rand(-0.55, 0.55) * (1 - yr * 0.72),
+          rx: rand(0.22, 0.42) * (1 - yr * 0.45),
+          ry: rand(0.06, 0.12),
+          tone
+        };
+      });
+      return {
+        ...cfg,
+        jaggedL,
+        jaggedR,
+        patches,
+        smokeSpeed: rand(0.22, 0.32),
+        smokePhase: idx * 0.37 + rand(0, 1)
+      };
+    });
   }
 
   const gardenSlots = Array.from({ length: TOTAL_GARDEN_SLOTS }, (_, i) => {
@@ -904,13 +941,12 @@
         };
       });
     } else {
-      slot.hue = rand(178, 218);
-      slot.shards = [
-        { ox: -9, ang: -0.32, h: rand(18, 26), w: 5.5 },
-        { ox: -3, ang: -0.10, h: rand(28, 38), w: 7.2 },
-        { ox: 4, ang: 0.14, h: rand(24, 33), w: 6.4 },
-        { ox: 10, ang: 0.36, h: rand(15, 22), w: 4.8 }
-      ];
+      slot.spires = buildPrecomputedChimneySpires();
+      slot.worms = Array.from({ length: 5 }, (_, k) => ({
+        ox: (k - 2) * rand(3.2, 4.4),
+        h: rand(7, 13),
+        lean: (k - 2) * rand(1.2, 2.2)
+      }));
     }
     return slot;
   });
@@ -4662,50 +4698,81 @@
         ctx.ellipse(x, y - 3 * growRatio, 12 * growRatio, 6 * growRatio, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // 発光結晶クラスター（2面ファセットの立体塗り・動き演算ゼロ）
-        const lum = Math.min(82, 58 + glowLv * 5);
-        for (const sh of slot.shards) {
-          const h = sh.h * growRatio;
-          const w = sh.w * growRatio;
-          ctx.save();
-          ctx.translate(x + sh.ox * growRatio, y);
-          ctx.rotate(sh.ang);
+        // 熱水チムニー（添付写真参考：ゴツゴツした鉱物尖塔＋根元チューブワーム＋立ち上る熱水プルーム）
+        for (let sIdx = 0; sIdx < slot.spires.length; sIdx++) {
+          const sp = slot.spires[sIdx];
+          if (lv < sp.minLv) continue;
 
-          // 左半面（明）
-          ctx.fillStyle = `hsla(${slot.hue}, 90%, ${lum + 12}%, 0.62)`;
-          ctx.beginPath();
-          ctx.moveTo(-w * 0.55, 0);
-          ctx.lineTo(-w * 0.42, -h * 0.72);
-          ctx.lineTo(0, -h);
-          ctx.lineTo(0, 0);
-          ctx.closePath();
-          ctx.fill();
+          const hGrow = Math.min(1.0, 0.56 + (lv - sp.minLv) * 0.13);
+          const sx = x + sp.ox * growRatio;
+          const h = sp.maxH * hGrow;
+          const w = sp.baseW * (0.76 + 0.24 * hGrow);
+          const topY = y - h;
 
-          // 右半面（陰）
-          ctx.fillStyle = `hsla(${slot.hue + 10}, 85%, ${lum - 12}%, 0.58)`;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(0, -h);
-          ctx.lineTo(w * 0.42, -h * 0.72);
-          ctx.lineTo(w * 0.55, 0);
-          ctx.closePath();
-          ctx.fill();
+          // 1. 立ち上る熱水の煙（ステートレス計算で配列負荷ゼロ）
+          const plumeH = 36 + hGrow * 54 + Math.min(24, lv * 4);
+          for (let k = 0; k < 6; k++) {
+            const t = ((time * sp.smokeSpeed + sp.smokePhase + k / 6) % 1 + 1) % 1;
+            const py = topY - t * plumeH;
+            const drift = Math.sin(time * 1.15 + t * 4.5 + sp.smokePhase) * (2.5 + t * 10);
+            const px = sx + drift;
+            const pr = (2.4 + t * 8.5) * (0.75 + 0.25 * hGrow);
+            const pa = Math.sin(t * Math.PI) * (0.18 + Math.min(0.14, lv * 0.025));
 
-          // 外周ハイライト線
-          ctx.strokeStyle = `hsla(${slot.hue}, 96%, 88%, 0.55)`;
+            ctx.fillStyle = `rgba(175, 212, 232, ${pa})`;
+            ctx.beginPath();
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = `rgba(225, 244, 255, ${pa * 0.62})`;
+            ctx.beginPath();
+            ctx.arc(px - drift * 0.18, py, pr * 0.50, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 2. ゴツゴツしたチムニー岩塔本体（左側が明るめの白灰・本体は青灰岩）
+          ctx.fillStyle = 'rgba(42, 54, 68, 0.92)';
+          ctx.strokeStyle = 'rgba(155, 185, 210, 0.35)';
           ctx.lineWidth = 0.9;
           ctx.beginPath();
-          ctx.moveTo(-w * 0.55, 0);
-          ctx.lineTo(-w * 0.42, -h * 0.72);
-          ctx.lineTo(0, -h);
-          ctx.lineTo(w * 0.42, -h * 0.72);
-          ctx.lineTo(w * 0.55, 0);
+          ctx.moveTo(sx - w * sp.jaggedL[0].wr, y);
+          for (let i = 1; i < sp.jaggedL.length; i++) {
+            ctx.lineTo(sx - w * sp.jaggedL[i].wr, y - h * sp.jaggedL[i].yr);
+          }
+          for (let i = sp.jaggedR.length - 1; i >= 0; i--) {
+            ctx.lineTo(sx + w * sp.jaggedR[i].wr, y - h * sp.jaggedR[i].yr);
+          }
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
 
-          ctx.restore();
+          // 3. 鉱物パッチ（根元の赤茶酸化鉄・表面の白い鉱物結晶・暗灰塊）
+          for (const pt of sp.patches) {
+            if (pt.tone === 0) ctx.fillStyle = 'rgba(24, 34, 46, 0.85)';
+            else if (pt.tone === 1) ctx.fillStyle = 'rgba(202, 224, 240, 0.62)';
+            else ctx.fillStyle = 'rgba(152, 82, 36, 0.80)';
+            ctx.beginPath();
+            ctx.ellipse(sx + pt.xr * w, y - pt.yr * h, Math.max(1.4, pt.rx * w), Math.max(1.2, pt.ry * h), 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 4. 根元のハオリムシ（チューブワーム：写真1の根元の白い束）
+        if (lv >= 2) {
+          ctx.lineCap = 'round';
+          for (const wm of slot.worms) {
+            const wx = x + wm.ox * growRatio;
+            const wh = wm.h * growRatio;
+            const tx = wx + wm.lean;
+            const ty = y - wh;
+            ctx.strokeStyle = 'rgba(218, 226, 232, 0.82)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(wx, y); ctx.lineTo(tx, ty); ctx.stroke();
+            ctx.fillStyle = 'rgba(228, 92, 88, 0.86)';
+            ctx.beginPath(); ctx.arc(tx, ty, 1.1, 0, Math.PI * 2); ctx.fill();
+          }
         }
       }
-    }
 
     // 10節ごとの真珠（9個）
     for (let p = 0; p < pearlCount; p++) {
@@ -4749,13 +4816,12 @@
 
     ctx.globalCompositeOperation = 'source-over';
     const d = save.dirt;
-    // 深海ネイティブ調（薄暗くなりすぎない澄んだ深海ブルー）
-    const topR = Math.round(9 + d * 22 + progress * 10);
-    const topG = Math.round(30 + d * 34 + progress * 28);
-    const topB = Math.round(62 - d * 14 + progress * 34);
-    const botR = Math.round(3 + d * 12 + progress * 4);
-    const botG = Math.round(11 + d * 20 + progress * 10);
-    const botB = Math.round(24 - d * 4 + progress * 18);
+    const topR = Math.round(4 + d * 24 + progress * 8);
+    const topG = Math.round(16 + d * 36 + progress * 24);
+    const topB = Math.round(34 - d * 12 + progress * 30);
+    const botR = Math.round(1 + d * 14);
+    const botG = Math.round(4 + d * 22 + progress * 6);
+    const botB = Math.round(10 - d * 3 + progress * 14);
 
     const grad = ctx.createLinearGradient(0, 0, 0, height);
     grad.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
@@ -4771,11 +4837,11 @@
       if (g.spec.layer === 'bg') g.draw(time);
     }
 
-    // 3. 水面からの光の筋（序盤からうっすら差し込むようにして奥行きを確保）
-    const baseRay = (0.045 + Math.min(0.115, progress * 0.14)) * (1 - d * 0.65);
-    const moonRay = moonInfo.alpha * 0.12;
-    const rayAlpha = Math.max(baseRay, moonRay);
-    if (rayAlpha > 0.005) {
+    // 3. 水面からの光の筋（通常進捗 ＋ 月光）
+    if (progress >= 0.15 || moonInfo.alpha > 0) {
+      const baseRay = progress >= 0.15 ? Math.min(0.14, (progress - 0.10) * 0.16) * (1 - d * 0.7) : 0;
+      const moonRay = moonInfo.alpha * 0.12;
+      const rayAlpha = Math.max(baseRay, moonRay);
       const ec = moonInfo.eclipseDeep;
       const rCol = Math.round(140 + ec * 95);
       const gCol = Math.round(230 - ec * 120);
@@ -4795,8 +4861,8 @@
     }
 
     // 4. 海底の丘
-    const groundAlpha = Math.min(0.92, 0.52 + progress * 1.8);
-    ctx.fillStyle = `rgba(6, 20, 38, ${groundAlpha})`;
+    const groundAlpha = Math.min(0.92, 0.32 + progress * 2.5);
+    ctx.fillStyle = `rgba(4, 15, 28, ${groundAlpha})`;
     ctx.beginPath();
     ctx.moveTo(0, height);
     for (let x = 0; x <= width + 40; x += 24) {
