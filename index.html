@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -544,6 +543,9 @@
     return { books, verses };
   }
 
+  // === 聖書固有名詞マスター辞書（名称纏め.txt統合データ） ===
+  const BIBLE_NAMES_RAW = "アウグストゥス|カエサル・アウグストゥス|アイネア|アガグ|アガボ|アカイコ|アカン|アカル|アキシュ|アキム|アクブ|アクボル|アクラ|アグリッパ|アグル|アケラオ|アゲ|アサ|アサエル|アサフ|アザズ|アザズヤ|アザヌヤ|アザリヤ|アザルエル|アシャルエラ|エシャルエラ|アシエル|アシェル|アシュペナズ|アシュフル|アシュベア|アシュベル|アシル|アスンクリト|アズガド|アズマベト|アズリエル|アズリカム|アズル|アスリエル|アセナト|アセナパル|アタイ|アダ|アダヤ|アダム|アタヤ|アタラ|アタリヤ|アッダル|アッロン|アデイ|アディエル|アディン|アテル|アドナ|アドナハ|アドニ・ツェデク|アドニ・ベゼク|アドニカム|アドニヤ|アドニラム|アドマタ|アトライ|アドライ|アドラメレク|アドリエル|アナ|アナク|アナト|アナトテ|アナニ|アナニア|アナヌヤ|アナヤ|アナン|アニアム|アネル|アハシュエロス|アハズ|アハスバイ|アハブ|アハルヘル|アバグタ|アビ|アビ・アルボン|アビ・エゼル|アビウデ|アビガイル|アビシャイ|アビシャグ|アビシャロム|アビシュア|アビシュル|アビダ|アビダン|アビタル|アビトブ|アビナダブ|アビハイル|アビフ|アビフド|アビマエル|アビメレク|アビヤ|アビヤタル|アビヤム|アビラム|アヒカム|アフィア|アブサロム|アブダ|アブディ|アブディエル|アブデエル|アブドン|アブネル|アフライ|アフラハ|アフザト|アフザム|アフバン|アフマイ|アフヨ|アブラハム|アブラム|アベデネゴ|アベル|アペレ|アポロ|アマサ|アマサイ|アマジヤ|アマシュサイ|アマスヤ|アマル|アマルヤ|アマレク|アミ|アミエル|アミザバド|アミシャダイ|アミタイ|アミナダブ|アミフド|アムツィ|アムノン|アムラフェル|アムラム|アモツ|アモス|アモン|アヤ|アラン|アリエル|アリサイ|アリスタルコ|アリストブロ|アリダイ|アリダタ|アルエ|アルエリ|アルキポ|アルゴブ|アルツァ|アルテマス|アルデ|アルドン|アルナン|アルニ|アルパクシャド|アルパヨ|アルモダド|アルヨク|アルワン|アレクサンデル|アレタ|アロディ|アロン|アンテパス|アンデレ|アンデロニコ|アンナ|アンナス|アンプリアト|イエス・キリスト|キリスト・イエス|ナザレ人イエス|ユストと呼ばれるイエス|イエス|キリスト|イグアル|イグダルヤ|イサク|イザヤ|イシヤ|イシュイ|イシュバク|イシュバハ|イシュパン|イシュビ|イシュビ・ベノブ|イシュホド|イシュマ|イシュマエル|イシュマヤ|イシュメライ|イスカ|イスカリオテ|イスラエル|ヤコブ|イスマクヤ|イズラフヤ|イズリア|イゼベル|イタイ|イタマル|イッタイ|イッサカル|イティエル|イド|イドバシュ|イドラフ|イトラ|イトラン|イトレアム|イブツァン|イブニア|イブネヤ|イブハル|イフデヤ|イブリ|イムラ|イムナ|イムリ|イメル|イラ|イラド|イラム|イリ|イル|イルイヤ|インマヌエル|イマヌエル|ウカル|ウザ|ウザイ|ウジ|ウジエル|ウジヤ|ウタイ|ウツ|ウニ|ウラム|ウリ|ウリエル|ウリヤ|ウルバノ|エイエル|エウエル|エウシュ|エウツ|エグロン|エグラ|エコニヤ|エホヤキン|コニヤ|エサウ|エザヌヤ|エサル・ハドン|エシャヤ|エシュア|エシュコル|エシュトン|エシュバアル|エシュバン|エズバイ|エズラ|エズリ|エズレル|エスリ|エゼキエル|エゼル|エダヤ|エタン|エツェル|エツボン|エッサイ|エディアエル|エディダ|エディデヤ|エテル|エテロ|エテト|エドトン|エドム|エトナン|エトニ|エトバアル|エトル|エナン|エノク|エノシュ|エパイ|エパネト|エパフラス|エパフロデト|エバ|エバル|エビ|エビアサフ|エビル・メロダク|エファ|エフェル|エフカル|ユカル|エフタ|エフディ|エフデヤ|エフド|エフネ|エフライム|エフラト|エフラル|エフロン|エベド・メレク|エベル|エベレクヤ|エホアダ|エホアハズ|エホアダン|エホアディン|エホアシュ|エホザバド|エホシャファト|エホシャブアト|エホシェバ|エホツァダク|エホナダブ|エホナタン|エホハナン|エホヤキム|エホヤダ|エホヤリブ|エホラム|エムエル|エラ|エラサ|エラスト|エラハ|エラフメエル|エリ|エリアタ|エリアブ|エリアム|エリウデ|エリエゼル|エリエナイ|エリエル|エリカ|エリサベツ|エリザパン|エリシャ|エリシャマ|エリシュア|エリシェバ|エリダド|エリツル|エリバイ|エリパズ|エリフ|エリフェレト|エリフェレフ|エリホレフ|エリモト|エリヤ|エリヤキム|エリヤフバ|エル|エルアサ|エルアダ|エルアド|エルウザイ|エルカナ|エルザバド|エルザパン|エルダア|エルダド|エルナアム|エルナタン|エルバアル|エルパアル|エルベシェト|エルペレト|エルマ|バルイエス|エルマダム|エルヤサフ|エルヤシブ|エルヤダ|エルヨエナイ|エラン|エロハム|エロン|エレアザル|エレド|エレマイ|エレミヤ|エレモト|オグ|オズニ|オテニエル|オトニ|オナン|オネシフォロ|オネシモ|オバデヤ|オバル|オビル|オフィル|オベデ|オベデ・エドム|オホラ|オホリバ|オホリバマ|オマル|オムリ|オルナン|オルパ|オルンパ|オン|オナム|カイナン|カイン|ガアル|ガイオ|カエサル|ティベリウス・カエサル|カエサル・アウグストゥス|ガザム|ガゼズ|ガタム|カドミエル|ガディ|ガディエル|ガド|カフトリム|ガバイ|ガハム|ガマリエル|カヤファ|カライ|カルカス|カルコル|カルシェナ|カルポ|カルミ|カレアハ|ガラル|ガレブ|キシュ|キシ|キスロン|ギシュパ|ギダルティ|ギデオン|ギデル|ギドオニ|ギネトイ|ギネトン|キムハム|キュロス|ギラライ|ギレアデ|キルアブ|キルヨン|クシ|クシャヤ|クシャン・リシュアタイム|クシュ|グニ|クラウデア|クラウディウス|クラウディウス・ルシアス|ルシアス|クリスポ|クレオパ|クレスケンス|クレニオ|クレメンス|クロエ|クロパ|クワルト|クーザ|ゲウエル|ケセド|ケダル|ゲダリヤ|ケツィア|ゲテル|ケトラ|ゲドル|ケドマ|ケナズ|ケナニ|ケナヌヤ|ケファ|ペテロ|ゲマリ|ゲマルヤ|ケムエル|ケラヤ|ケリタ|ケラル|ゲラ|ゲシャン|ケルブ|ケルヒ|ケレン・ハプク|ケロス|ゲシェム|ゲルショム|ゲルション|ゴグ|コサム|コズビ|コツ|コナヌヤ|ゴメル|コラ|コラヤ|ゴリアテ|コルネリオ|コルホゼ|コレ|ザアカイ|サウル|サウロ|ザカイ|サカル|サクヤ|ザクル|ザドク|サッピラ|ザバド|ザバイ|ザブディ|ザブディエル|ザブド|ザハム|サフ|サブタ|サブテカ|サムエル|サムソン|サムラ|サライ|サラ|サラフ|サル|サルゴン|サルマ|サルマイ|サルモン|サロメ|シア|シアハ|ジア|シシャ|シザ|シセラ|シドン|シヌアブ|シパイ|シフイ|シフタン|シフラ|シベカイ|シムア|シムアト|シムイ|シムシャイ|ジムリ|シムラト|シムリ|シムロン|シメオン|シモン|シモン・ペテロ|シャアシュガズ|シャアフ|シャウル|シャゲ|シャシャイ|シャシャク|シャデラク|ハナニヤ|シャファト|シャファン|シャベタイ|シャマ|シャマイ|シャミル|シャムア|シャムガル|シャムシェライ|シャムフト|シャモト|シャライ|シャラル|シャルエツェル|シャルテル|シャルマネセル|シャルマン|シャルム|シェアル・ヤシュブ|シェファトヤ|シェブナ|シェマヤ|シェラハ|シェレムヤ|シルヒ|シルワノ|シレム|シロ|スアハ|スザンナ|スシ|スタキス|ステファナ|ステファノ|スントケ|セイル|ゼエブ|ゼカリヤ|ゼケル|セグブ|ゼタム|セツ|ゼデキヤ|セトル|ゼナス|セナケリブ|ゼバ|ゼバドヤ|ゼバハ|ゼパニヤ|ゼビダ|ゼビナ|ゼブル|ゼブルン|ゼベダイ|ゼミラ|セム|セメイン|セオリム|セマクヤ|セラ|ゼラハ|ゼラフヤ|セラハ|セラヤ|セルギオ・パウロ|セルグ|ゼレシュ|セレド|セシバザル|ソシパトロ|ソステネ|ソタイ|ソディ|ソパテロ|ソフェレト|ソロモン|タダイ|ダニエル|タヌフメト|タハシュ|タハト|タハン|ダビデ|タビタ|ドルカス|タファト|タブエル|タフペネス|タフレア|タブリモン|タマル|ダマリス|ダラ|ダリウス|ダルコン|ダルダ|ダルフォン|タルシシュ|タルマイ|タルモン|タレア|ダン|チウダ|チッポラ|チルタイ|ツアル|ツァラフ|ツァルムナ|ツァルモン|ツィハ|ツィバ|ツィブヤ|ツィフヨン|ツィベオン|ツォハル|ツォファイ|ツォファル|ツォベバ|ツフ|ツラノ|ツリエル|ツリシャダイ|ツル|ツェフォ|ツェリ|イツリ|ツェルア|ツェルヤ|ツェレク|ツェレト|ツェロフハド|ツェロル|ティムナ|ティラス|ティルガト・ピルネセル|ティグラト・ピレセル|プル|ティルツァ|ティルハカ|ティルハナ|ティロン|ディクラ|ディシャン|ディション|ディナ|ディブライム|ディブリ|ティブニ|デウエル|デオトレフェス|デオヌシオ|テオフィロ|テキコ|デケル|デダン|テテオ・ユスト|テトス|デビル|デボラ|テマイ|デマス|テマン|デメテリオ|テモテ|テモン|テラ|デラヤ|デリラ|テルテオ|テレシュ|テレム|トイ|トウ|ドエグ|トガルマ|ドダニム|ドダワフ|ドダイ|ドド|トビヤ|トブ・アドニヤ|トバル|トバル・カイン|トフ|ドマ|トマス|トラ|トリファナ|トリフォサ|ドルシラ|トロフィモ|ナアマ|ナアマン|ナアライ|ナアム|ナオミ|マラ|ナダブ|ナタン|ナタン・メレク|ナタナエル|ナハシュ|ナハト|ナハマニ|ナハライ|ナハム|ナバル|ナフタリ|ナフトヒム|ナフション|ナフビ|ナホム|ナホル|ナルキソ|ナンガイ|ニカノル|ニゲル|ニコデモ|ニコラオ|ニムシ|ニムロデ|ヌン|ヌンファ|ネアルヤ|ネジア|ネダブヤ|ネタヌエル|ネタヌヤ|ネバト|ネバヨト|ネバイ|ネフシェシム|ネフシム|ネフシュタ|ネフェグ|ネブカドネザル|ネブザラダン|ネブシャズバン|ネヘミヤ|ネボ・サルセキム|ネムエル|ネリ|ネリヤ|ネル|ネルガル・シャルエツェル|ネレオ|ノア|ノアドヤ|ノガハ|ノハ|ノバハ|バアナ|バアシャ|バアセヤ|バアリス|バアラ|バアル|バアル・ハナン|パウロ|ハカタン|ハカルヤ|ハガル|ハガイ|ハギ|ハギト|ハギヤ|ハクファ|ハクモニ|ハコツ|パサク|ハザエル|ハザヤ|ハサドヤ|ハジエル|ハシャブナ|ハシャブネヤ|ハシャブヤ|ハシュ・バダナ|ハシュブ|ハシュバ|ハシュム|ハシェバヤ|ハシェム|パシュフル|ハスファ|ハセヌア|バセマト|パセアハ|パグイエル|ハタト|ハタク|ハダサ|エステル|ハダド|ハダドエゼル|ハダル|バツリト|バツルト|ハティタ|ハティファ|ハティル|バテ・シバ|ハトシュ|パトルシム|パトロバ|ハドラム|パドン|ハナニ|ハナニヤ|ハナン|ハナムエル|ハニエル|ハヌン|ハノク|パヌエル|ハバクク|ハバツィヌヤ|ハバヤ|ハピツェツ|バプテストのヨハネ|バプテスマのヨハネ|ハビラ|パアライ|バニ|ハムタル|バラキヤ|バラク|バラクエル|バラダン|バラバ|バラム|パラル|ハラン|ハリフ|ハリム|バルク|バルコス|バルサバ|バルジライ|バルテマイ|バルトロマイ|バルナバ|パル|パルオシュ|パルシャヌダタ|パルティ|パルティエル|パルナク|パルマシュタ|パルメナ|ハルハス|ハルハヤ|ハルフル|ハルマフ|ハルム|ハルシャ|ハレフ|ハロエ|ハロヘシュ|バワイ|パハト・モアブ|ハンナ|ビグタ|ビグタナ|ビグワイ|ヒズキ|ヒズキヤ|ヒゼキヤ|ヒダイ|ビトヤ|ビドカル|ビヌア|ビヌイ|ピネハス|ピトン|ピスパ|ピノン|ヒメナオ|ヒラ|ピラト|ポンテオ・ピラト|ヒラム|ピルアム|ビルガ|ビルガイ|ビルシャ|ビルシャン|ビルザイト|ピルダシュ|ピルタイ|ピルハ|ビルハ|ビルハン|ヒルキヤ|ヒレル|ヒエル|フィリポ|フィレト|フィレモン|フィロロゴ|ファラオ・ネコ|ファラオ・ホフラ|フェスト|ポルキオ・フェスト|フェリクス|フォイベ|フォルトナト|プア|フシャイ|フシム|ブキ|ブキヤ|ブジ|フゲロ|ブズ|プト|プティエル|プデス|フパ|フピム|ブニ|プニ|フファム|フライ|ブラスト|フラム|プリスカ|プリスキラ|フル|フルダ|フレゴン|プロ|プロコロ|プワ|ベアルヤ|ベエリ|ベエラ|ベオル|ペカハ|ペカフヤ|ベケル|ペコラト|ベザレル|ペダツル|ペダフエル|ペダヤ|ペタフヤ|ベダド|ベダン|ベト・ラファ|ベトエル|ベナヤ|ベニヌ|ベニヤミン|ベノ|ペヌエル|ベバイ|ペラトヤ|ペラヤ|ペラルヤ|ベラ|ベラカ|ベラヤ|ベリ|ベリア|ペリダ|ペルダ|ベルシャザル|ペルシス|ベルテシャザル|ペレグ|ペレシュ|ペレツ|ベレド|ベレクヤ|ヘガイ|ヘセド|ヘツロ|ヘツロン|ヘト|ヘベル|ヘブロン|ヘマム|ヘマン|ヘムダン|ヘラム|ヘリ|ヘルア|ヘルカイ|ヘルダイ|ヘレシュ|ヘレツ|ヘレド|ヘレブ|ヘレム|ヘロデ|ヘロデア|ヘロデオン|ヘルマス|ヘルメス|ヘルモゲネ|ヘロン|ベロダク・バラダン|ベン・アミ|ベン・オニ|ベン・ゾヘト|ベン・ハイル|ベン・ハダド|ベン・ハナン|ベルニケ|ヘン|ボアズ|ボアネルゲス|ポプリオ|ホグラ|ホサ|ホシャマ|ホシャヤ|ホシェア|ホセア|ホタム|ホティル|ホダウヤ|ホディヤ|ホデシュ|ホデワ|ホド|ポティフェラ|ポテパル|ホバブ|ホハム|ボハン|ホフニ|ボフシ|ホマム|ポラタ|ホラム|ホリ|ポケレト・ハツェバイム|マアイ|マアズヤ|マアセヤ|マアダイ|マアテ|マアカ|マアドヤ|モアドヤ|マオク|マオン|マキ|マキル|マクナデバイ|マグディエル|マグピアシュ|マサ|マシュ|マタイ|レビ|マタタ|マタテ|マタテヤ|マタヌヤ|マタン|マッテヤ|マテナイ|マトレド|マナエン|マナセ|マナハト|マノア|マハジオト|マハト|マハライ|マハラト|マハラレル|マハラルエル|マフセヤ|マフラ|マフリ|マフロン|マヘル・シャラル・ハシュ・バズ|マホル|マムレ|マラキ|マリア|マリヤ|マルキ・シュア|マルキエル|マルキヤ|マルク|マルコ|マルコス|マルセナ|マルタ|マレシャ|マロティ|ミカ|ミカヤ|ミカル|ミクリ|ミクロト|ミザ|ミシャエル|ミシュマ|ミスペレト|ミスパル|ミディアン|ミトレダト|ミヌヤミン|ミブサム|ミブツァル|ミブハル|ミヤミン|ミリアム|ミルカ|ミルマ|ムシ|ムナソン|ムピム|メザハブ|メシャ|メシャク|メシェザブエル|メシェク|メシェレムヤ|メシレミト|メシレモト|メシュラム|メシュレメト|メショバブ|メダド|メダン|メトシャエル|メトセラ|メナヘム|メピボセテ|メフマン|メフヤエル|メヘタブエル|メラブ|メラヤ|メラヨト|メラリ|メレア|メレス|メレド|メレモト|メルキ|メルキゼデク|メレク|メロダク・バラダン|メムカン|メンナ|モアブ|モーセ|モーゼ|モツァ|モリド|モルデカイ|ヤアコバ|ヤアザヌヤ|ヤアシエル|ヤアジエル|ヤアジヤ|ヤアラ|ヤアレ・オレギム|ヤアレシュヤ|ヤイロ|ヤイル|ヤカン|ヤキム|ヤキン|ヤケ|ヤジズ|ヤシュビ・レヘム|ヤシュブ|ヤショブアム|ヤソン|ヤダ|ヤダイ|ヤトニエル|ヤドン|ヤナイ|ヤハジエル|ヤハツィエル|ヤハト|ヤフィア|ヤフゼヤ|ヤフゼラ|ヤフダイ|ヤフディエル|ヤフツェエル|ヤフド|ヤフレエル|ヤベツ|ヤベシュ|ヤビン|ヤミン|ヤムレク|ヤラ|ヤラベアム|ヤラム|ヤリブ|ヤルハ|ヤレド|ヤロン|ヤワン|ヤンナイ|ヤンネ|ヤンブレ|ユウオデア|ユスト|ユダ|ユディト|ユテコ|ユニアス|ユニケ|ユバル|ユブロ|ユリア|ユリウス|ユシャブ・ヘセド|ヨアハ|ヨアハズ|ヨアブ|ヨアシュ|ヨエゼル|ヨエド|ヨエル|ヨクシャン|ヨクタン|ヨキム|ヨケベド|ヨザカル|ヨザバド|ヨシャ|ヨシャウヤ|ヨシフヤ|ヨシブヤ|ヨシヤ|ヨシュア|ヨシュベカシャ|ヨセ|ヨセク|ヨセフ|ヨタム|ヨダ|ヨツァダク|ヨナ|ヨナタン|ヨナム|ヨハ|ヨハナン|ヨハネ|ヨハンナ|ヨバブ|ヨブ|ヨヤキム|ヨヤダ|ヨヤリブ|ヨラ|ヨライ|ヨラム|ヨリム|ラアマ|ラエル|ラケル|ラザロ|ラダ|ラダイ|ラダン|ラハド|ラハブ|ラフ|ラフミ|ラファ|ラバン|ラム|ラムヤ|リクヒ|リツパ|リツヤ|リナ|リノス|リバイ|リファト|リブニ|リベカ|リモン|ルカ|ルキオ|ルサニア|ルシアス|ルズ|ルツ|ルディム|ルド|ルフォス|ルベン|レア|レアヤ|レイ|レウ|レウエル|レウマ|レカブ|レゲム|レゲム・メレク|レケム|レサ|レシェフ|レゾン|レトシム|レバ|レハビム|レハブヤ|レハベアム|レファエル|レファヤ|レフム|レマルヤ|レムエル|レメク|ロ・アミ|ロ・ルハマ|ロイス|ロシュ|ロダ|ロダニム|ロタン|ロト|ロフガ|ロマムティ・エゼル|ワエザタ|ワシテ|ワヌヤ|アイ|アイノン|アイン|アカイア|アクジブ|アケルダマ|アコ|アジア|アシュアン|エシュアン|アシュケナズ|アシュケロン|アシュタロテ|アシュドド|アシュナ|アシュル|アゼカ|アソス|アタリア|アタリム|アタロト|アタク|アッシリア|アツェル|アツモン|アテネ|アドリア|アドラミティオン|アドアダ|アドマ|アドラム|アドライム|アナハラト|アナブ|アネム|アハワ|アバナ|アバリム|アビレネ|アフィク|アフェク|アフラブ|アブロナ|アマナ|アマム|アヤロン|アラバ|アラビア|アラム|アララト|アリマタヤ|アルゴブ|アルノン|アルパド|アルマ|アルモン|アルワド|アレオパゴス|アレクサンドリア|アレメト|アロエル|アンティオキア|アンテパトリス|アンフィポリス|アンモン|イコニオム|イタリア|イルリコ|インド|ウファズ|ウライ|ウル|エグライム|エグロン|エクバタナ|エクロン|エジプト|エシュタオル|エシュテモ|エシュテモア|エシュルン|エズレル|エタム|エチオピア|クシュ|エデン|エドレイ|エバル|エフェソス|エフラタ|エマオ|エラム|エリコ|エルサレム|オリーブ山|カウダ|ガザ|カエサレア|ガダラ|カナ|カナン|カパドキア|カペルナウム|ガラテア|ガリラヤ|カルケミシュ|カルデア|カルメル|キオス|ギベア|ギベオン|キデロン|キプロス|ギリシャ|キリキア|ギルガル|キルヤタイム|キルヤト・エアリム|ギレアデ|キレネ|クレタ|ゲバ|ゲバル|ゲネサレ|ゲヘナ|ゲラサ|ケンクレア|紅海|ゴザン|ゴモラ|コラジン|コリント|ゴルゴタ|コロサイ|サマリア|サモス|サモトラケ|サラミス|サルデス|サレム|ザレパテ|シオン|シナイ|シナル|シバ|シリア|シロ|シロアム|スペイン|スミルナ|セファラド|ソドム|ゾアル|ダマスカス|タボル|ダルマティア|タルシシュ|タルタロス|チグリス|ティベリア|ティルス|ディボン|テアテラ|デカポリス|テコア|テサロニケ|デダン|デルベ|トロアス|ナイル|ナイン|ナザレ|ニコポリス|ニネベ|ネアポリス|ネゲブ|バビロン|パトモス|パルチア|ハルマゲドン|パンフリア|ピシデア|ビチニア|フィリピ|フィラデルフィア|フェニキア|フリギア|ベエル・シェバ|ベタニヤ|ベツザタ|ベツサイダ|ベツレヘム|ベテパゲ|ベテル|ペルガ|ペルガモン|ペルシャ|ベレア|ポテオリ|ホレブ|マケドニア|マゴグ|マルタ|メギド|メソポタミア|メディア|メンフィス|モアブ|ユーフラテス|ユダヤ|ヨッパ|ヨルダン|ラオデキア|ラキシュ|ラバ|ラマ|リビア|リブナ|リブラ|ルカオニア|ルダ|ルステラ|レギウム|レバノン|ロードス|ローマ|エホバ|ヤハ|アルファ|オメガ|ガブリエル|ミカエル|アバドン|アポルオン|サタン|ベエルゼブブ|ベリアル|レギオン|アルテミス|ゼウス|ヘルメス|モレク|パラダイス|レビヤタン";
+
   // === 聖書データの管理と既読状態 ===
   let BOOKS = [];
   let VERSES = [];
@@ -582,6 +584,45 @@
       .replace(/貴方/g, 'あなた');
   }
 
+  // 音響的正規化（長音・促音・小文字・濁音等の揺れを吸収）
+  function toPhonetic(normStr) {
+    return normStr
+      .replace(/ー/g, '')
+      .replace(/っ/g, '')
+      .replace(/[ぁぃぅぇぉ]/g, c => ({ 'ぁ':'あ','ぃ':'い','ぅ':'う','ぇ':'え','ぉ':'お' }[c]))
+      .replace(/[ゃゅょ]/g, c => ({ 'ゃ':'や','ゅ':'ゆ','ょ':'よ' }[c]))
+      .replace(/ぢ/g, 'じ').replace(/づ/g, 'ず')
+      .replace(/ゐ/g, 'い').replace(/ゑ/g, 'え').replace(/を/g, 'お')
+      .replace(/てぃ/g, 'ち').replace(/でぃ/g, 'じ')
+      .replace(/ふ[ぁぃぇぉ]/g, 'ふ');
+  }
+
+  // 音声認識特有の「カタカナ人名の漢字誤変換」復元フィルタ
+  function repairBiblicalSpeechText(raw) {
+    return raw
+      .replace(/油ハム|あぶらハム/g, 'アブラハム')
+      .replace(/旅手/g, 'ダビデ')
+      .replace(/負けドニア/g, 'マケドニア')
+      .replace(/夜羽/g, 'ヨハネ')
+      .replace(/申せ(?=[のはがにを])/g, 'モーセ')
+      .replace(/モーゼ/g, 'モーセ')
+      .replace(/ペトロ/g, 'ペテロ')
+      .replace(/マリヤ/g, 'マリア')
+      .replace(/バプテスマ/g, 'バプテスト')
+      .replace(/カイザル|シーザー/g, 'カエサル')
+      .replace(/寝豚/g, 'ネブ')
+      .replace(/絵馬(?=[のはがに])/g, 'エホバ');
+  }
+
+  const BIBLE_NAMES_SET = new Set();
+  (() => {
+    const list = BIBLE_NAMES_RAW.split('|');
+    for (const n of list) {
+      const norm = normalizeText(n);
+      if (norm.length >= 2) BIBLE_NAMES_SET.add(norm);
+    }
+  })();
+
   function toKanaSkeleton(normStr) {
     return normStr.replace(/[\u4E00-\u9FFF\u3400-\u4DBF々ヶ〆]+/g, '#');
   }
@@ -611,6 +652,18 @@
       if (!chapterMap.has(key)) chapterMap.set(key, []);
       const norm = normalizeText(t);
       const skel = toKanaSkeleton(norm);
+      const phonetic = toPhonetic(norm);
+
+      // 本文中のカタカナ語から聖書名称を抽出（固有名詞アンカー）
+      const kataWords = t.match(/[\u30a1-\u30faー]{2,}/g) || [];
+      const namesInVerse = [];
+      for (const kw of kataWords) {
+        const kn = normalizeText(kw);
+        if (BIBLE_NAMES_SET.has(kn) && !namesInVerse.includes(kn)) {
+          namesInVerse.push(kn);
+        }
+      }
+
       const bgCodes = new Uint32Array(Math.max(0, skel.length - 1));
       for (let k = 0; k < skel.length - 1; k++) {
         bgCodes[k] = (skel.charCodeAt(k) << 16) | skel.charCodeAt(k + 1);
@@ -619,6 +672,8 @@
         idx: i, b, c, v, text: t,
         norm,
         skel,
+        phonetic,
+        names: namesInVerse,
         kanaLen: skel.replace(/#/g, '').length,
         bgCodes
       };
@@ -826,7 +881,6 @@
   ];
 
   // === 固定36スロットの海底庭園（海藻の群生10・枝サンゴ10・イソギンチャク8・熱水チムニー8） ===
-  // ※形状データは起動時に1回だけ事前計算し、毎フレームの演算負荷を抑えます
   const TOTAL_GARDEN_SLOTS = 36;
   const SLOT_ORDER = [
     14, 3, 27, 8, 21, 33, 1, 18, 25, 11, 30, 6,
@@ -866,7 +920,6 @@
   }
 
   function buildPrecomputedChimneySpires() {
-    // レベルに応じて増える3本の尖塔（Lv1で中央1本、Lv2で2本、Lv3以降で3本群立）
     const configs = [
       { ox: 0, baseW: rand(10, 13), maxH: rand(56, 76), minLv: 1 },
       { ox: -12, baseW: rand(7.5, 9.5), maxH: rand(36, 52), minLv: 2 },
@@ -881,7 +934,6 @@
         jaggedL.push({ yr, wr: taper + (s > 0 && s < steps ? rand(-0.14, 0.18) : 0) });
         jaggedR.push({ yr, wr: taper + (s > 0 && s < steps ? rand(-0.14, 0.18) : 0) });
       }
-      // 表面のゴツゴツ鉱物パッチ（0:暗灰岩, 1:白鉱物, 2:根元の赤茶酸化鉄）
       const patches = Array.from({ length: 9 }, (_, p) => {
         const yr = rand(0.06, 0.88);
         const tone = yr < 0.34 ? (Math.random() < 0.72 ? 2 : 0) : (Math.random() < 0.52 ? 1 : 0);
@@ -1004,7 +1056,6 @@
       this.y = height * this.yRatio;
       this.bubbleTimer = rand(0.5, 1.8);
 
-      // 大型生物の「画面に入りきらない巨大サイズ」＆「奥/手前の別シルエット」演出
       this.isCloseupGiant = false;
       this.hasShadowCompanion = false;
 
@@ -1251,7 +1302,6 @@
       const dirtFade = 1 - save.dirt * 0.35;
 
       if (this.id === 'whale') {
-        // 奥にもう1頭、逆方向または少しずれて泳ぐ巨大影のレイヤー
         if (this.hasShadowCompanion) {
           const sx = width - this.x * 0.72;
           const sy = this.y + (this.yRatio < 0.4 ? 110 : -90);
@@ -1309,7 +1359,6 @@
         ctx.fillStyle = aura;
         ctx.beginPath(); ctx.arc(0, 0, s * 2.1, 0, Math.PI * 2); ctx.fill();
 
-        // 翼足
         ctx.fillStyle = `rgba(185, 242, 255, ${0.44 * a})`;
         for (const side of [-1, 1]) {
           ctx.beginPath();
@@ -1317,7 +1366,6 @@
           ctx.fill();
         }
 
-        // 流線型ボディ
         ctx.fillStyle = `rgba(210, 248, 255, ${0.38 * a})`;
         ctx.strokeStyle = `rgba(220, 252, 255, ${0.72 * a})`;
         ctx.lineWidth = 1.0;
@@ -1327,14 +1375,12 @@
         ctx.bezierCurveTo(-s * 0.38, s * 0.45, -s * 0.48, -s * 0.52, 0, -s * 0.88);
         ctx.fill(); ctx.stroke();
 
-        // 頭部の2つの触角
         ctx.fillStyle = `rgba(225, 250, 255, ${0.65 * a})`;
         ctx.beginPath();
         ctx.arc(-s * 0.16, -s * 0.88, s * 0.12, 0, Math.PI * 2);
         ctx.arc(s * 0.16, -s * 0.88, s * 0.12, 0, Math.PI * 2);
         ctx.fill();
 
-        // 赤い内臓の透け感
         ctx.fillStyle = c.bucklerTimer > 0 ? `rgba(255, 110, 145, ${0.90 * a})` : `rgba(255, 120, 128, ${0.70 * a})`;
         ctx.beginPath(); ctx.ellipse(0, -s * 0.10, s * 0.18, s * 0.29, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -1383,7 +1429,6 @@
       ctx.translate(wx, wy);
       ctx.scale(this.dir, 1);
 
-      // 奥側の胸ビレ（薄め）
       ctx.fillStyle = `rgba(20, 56, 94, ${0.42 * alpha})`;
       ctx.beginPath();
       ctx.moveTo(len * 0.20, 14 * s);
@@ -1392,7 +1437,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // 胴体（背中は深い青灰、腹側は淡いブルーグレーのグラデ）
       const bg = ctx.createLinearGradient(0, -28 * s, 0, 28 * s);
       bg.addColorStop(0, `rgba(20, 52, 86, ${0.78 * alpha})`);
       bg.addColorStop(0.55, `rgba(28, 70, 112, ${0.74 * alpha})`);
@@ -1403,23 +1447,19 @@
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(len * 0.56, 0);
-      // 平たい上顎と背中のライン
       ctx.bezierCurveTo(len * 0.44, -14 * s, len * 0.22, -23 * s, -len * 0.06, -24 * s);
-      ctx.quadraticCurveTo(-len * 0.24, -22 * s, -len * 0.34, -32 * s); // 背ビレのコブ
+      ctx.quadraticCurveTo(-len * 0.24, -22 * s, -len * 0.34, -32 * s);
       ctx.quadraticCurveTo(-len * 0.38, -24 * s, -len * 0.42, -19 * s);
       ctx.bezierCurveTo(-len * 0.62, -12 * s, -len * 0.76, -6 * s, -len * 0.87, -3 * s + tailWave * 0.6);
-      // 扇形の尾ビレ（V字の切れ込み）
       ctx.bezierCurveTo(-len * 0.94, -16 * s + tailWave, -len * 1.02, -26 * s + tailWave, -len * 1.05, -24 * s + tailWave);
       ctx.bezierCurveTo(-len * 0.98, -10 * s + tailWave, -len * 0.94, -2 * s + tailWave, -len * 0.96, tailWave);
       ctx.bezierCurveTo(-len * 0.94, 4 * s + tailWave, -len * 0.98, 14 * s + tailWave, -len * 1.03, 24 * s + tailWave);
       ctx.bezierCurveTo(-len * 0.96, 18 * s + tailWave, -len * 0.90, 10 * s + tailWave, -len * 0.85, 5 * s + tailWave * 0.6);
-      // 尾柄のくびれ〜喉の膨らみ
       ctx.bezierCurveTo(-len * 0.56, 12 * s, -len * 0.25, 22 * s, len * 0.08, 25 * s);
       ctx.bezierCurveTo(len * 0.34, 24 * s, len * 0.52, 14 * s, len * 0.56, 0);
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // 下顎〜腹側の畝ライン＆口先（吻瘤）のコブ
       if (!isCalf) {
         ctx.strokeStyle = `rgba(175, 225, 255, ${0.26 * alpha})`;
         ctx.lineWidth = 1.0;
@@ -1429,7 +1469,6 @@
           ctx.quadraticCurveTo(len * 0.24, (14 + i * 2.5) * s, -len * 0.02, (12 + i * 2.0) * s);
           ctx.stroke();
         }
-        // 頭部のコブと目
         ctx.fillStyle = `rgba(160, 218, 250, ${0.42 * alpha})`;
         for (let k = 0; k < 5; k++) {
           ctx.beginPath(); ctx.arc(len * (0.48 - k * 0.045), -6 * s - k * 1.6 * s, 1.8 * s, 0, Math.PI * 2); ctx.fill();
@@ -1437,7 +1476,6 @@
         ctx.fillStyle = `rgba(210, 242, 255, ${0.7 * alpha})`;
         ctx.beginPath(); ctx.arc(len * 0.30, 3 * s, 2.0 * s, 0, Math.PI * 2); ctx.fill();
 
-        // 周囲を伴走する小魚（写真8）
         ctx.fillStyle = `rgba(175, 225, 255, ${0.50 * alpha})`;
         for (const f of this.escortFish) {
           const fx = len * 0.45 + f.ox * s + Math.sin(time * 2.4 + f.p) * 6;
@@ -1446,7 +1484,6 @@
         }
       }
 
-      // 手前の長い胸ビレ（前縁の凹凸＆白い縁取り）
       const fg = ctx.createLinearGradient(len * 0.14, 14 * s, -len * 0.24, 62 * s + finSwing);
       fg.addColorStop(0, `rgba(24, 64, 104, ${0.84 * alpha})`);
       fg.addColorStop(0.6, `rgba(120, 185, 225, ${0.72 * alpha})`);
@@ -1472,7 +1509,6 @@
       ctx.translate(this.x, this.y);
       ctx.scale(this.dir, 1);
 
-      // 奥側の胸ビレ
       ctx.fillStyle = `rgba(16, 48, 82, ${0.45 * alpha})`;
       ctx.beginPath();
       ctx.moveTo(len * 0.20, 10 * this.scale);
@@ -1481,7 +1517,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // 胴体（背暗・腹白のカウンターシェイディング）
       const bg = ctx.createLinearGradient(0, -28 * this.scale, 0, 22 * this.scale);
       bg.addColorStop(0, `rgba(22, 62, 102, ${0.78 * alpha})`);
       bg.addColorStop(0.65, `rgba(38, 86, 132, ${0.72 * alpha})`);
@@ -1491,23 +1526,18 @@
       ctx.strokeStyle = `rgba(140, 215, 255, ${0.38 * alpha})`;
       ctx.lineWidth = 1.1;
       ctx.beginPath();
-      // 平たく角丸の広い口先（写真4）
       ctx.moveTo(len * 0.54, 4 * this.scale);
       ctx.bezierCurveTo(len * 0.55, -10 * this.scale, len * 0.44, -19 * this.scale, len * 0.24, -21 * this.scale);
       ctx.bezierCurveTo(len * 0.06, -23 * this.scale, -len * 0.04, -22 * this.scale, -len * 0.08, -21 * this.scale);
-      // 丸みのある第1背ビレ
       ctx.bezierCurveTo(-len * 0.14, -44 * this.scale, -len * 0.22, -46 * this.scale, -len * 0.24, -28 * this.scale);
       ctx.lineTo(-len * 0.27, -17 * this.scale);
-      // 第2背ビレ
       ctx.quadraticCurveTo(-len * 0.36, -15 * this.scale, -len * 0.42, -24 * this.scale);
       ctx.quadraticCurveTo(-len * 0.48, -22 * this.scale, -len * 0.50, -11 * this.scale);
-      // 尾柄〜大きな三日月型の尾ビレ上葉
       ctx.quadraticCurveTo(-len * 0.65, -7 * this.scale, -len * 0.77, -4 * this.scale + tail * 0.45);
       ctx.bezierCurveTo(-len * 0.85, -26 * this.scale + tail, -len * 0.94, -42 * this.scale + tail, -len * 0.98, -40 * this.scale + tail);
       ctx.bezierCurveTo(-len * 0.90, -22 * this.scale + tail, -len * 0.86, -4 * this.scale + tail * 0.8, -len * 0.86, 4 * this.scale + tail * 0.7);
       ctx.bezierCurveTo(-len * 0.86, 16 * this.scale + tail, -len * 0.90, 26 * this.scale + tail, -len * 0.92, 27 * this.scale + tail);
       ctx.quadraticCurveTo(-len * 0.82, 16 * this.scale + tail * 0.5, -len * 0.75, 7 * this.scale + tail * 0.4);
-      // 腹ビレと腹ライン
       ctx.quadraticCurveTo(-len * 0.40, 12 * this.scale, -len * 0.26, 20 * this.scale);
       ctx.quadraticCurveTo(-len * 0.20, 15 * this.scale, -len * 0.14, 15 * this.scale);
       ctx.bezierCurveTo(len * 0.05, 18 * this.scale, len * 0.36, 17 * this.scale, len * 0.48, 12 * this.scale);
@@ -1515,16 +1545,14 @@
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // 手前の大きな胸ビレ
       ctx.fillStyle = `rgba(32, 78, 122, ${0.80 * alpha})`;
       ctx.beginPath();
       ctx.moveTo(len * 0.18, 9 * this.scale);
       ctx.bezierCurveTo(len * 0.08, 32 * this.scale, -len * 0.06, 45 * this.scale, -len * 0.14, 46 * this.scale);
       ctx.bezierCurveTo(-len * 0.08, 34 * this.scale, -len * 0.01, 22 * this.scale, len * 0.02, 12 * this.scale);
       ctx.closePath();
-      ctx.fill(); ctx.stroke();
+      ctx.fill();
 
-      // 5本のエラ孔＋体側隆起線
       ctx.strokeStyle = `rgba(120, 195, 240, ${0.38 * alpha})`;
       ctx.lineWidth = 1.0;
       for (let g = 0; g < 5; g++) {
@@ -1537,7 +1565,6 @@
       ctx.quadraticCurveTo(-len * 0.30, -8 * this.scale, -len * 0.74, -2 * this.scale + tail * 0.4);
       ctx.stroke();
 
-      // 白い水玉と目
       ctx.fillStyle = `rgba(215, 245, 255, ${0.52 * alpha})`;
       for (const d of this.dots) {
         ctx.beginPath();
@@ -1547,7 +1574,6 @@
       ctx.fillStyle = `rgba(20, 30, 45, ${0.85 * alpha})`;
       ctx.beginPath(); ctx.arc(len * 0.44, 2 * this.scale, 2.2 * this.scale, 0, Math.PI * 2); ctx.fill();
 
-      // お腹の下を伴走するコバンザメ風の小魚（写真4）
       ctx.fillStyle = `rgba(170, 215, 245, ${0.65 * alpha})`;
       const rx = len * 0.04, ry = 22 * this.scale + Math.sin(time * 3) * 2;
       ctx.beginPath(); ctx.ellipse(rx, ry, 10 * this.scale, 2.6 * this.scale, -0.1, 0, Math.PI * 2); ctx.fill();
@@ -1568,7 +1594,6 @@
       const topTipX = -s * 0.28 + Math.abs(flap) * s * 0.10;
       const botTipX = -s * 0.22 + Math.abs(flap) * s * 0.08;
 
-      // 本体と流麗なS字の翼（写真6のシルエット）
       const mg = ctx.createLinearGradient(s * 0.4, -s * 0.6, -s * 0.4, s * 0.6);
       mg.addColorStop(0, `rgba(18, 44, 74, ${0.82 * alpha})`);
       mg.addColorStop(0.55, `rgba(26, 62, 98, ${0.78 * alpha})`);
@@ -1578,21 +1603,15 @@
       ctx.strokeStyle = `rgba(160, 225, 255, ${0.42 * alpha})`;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      // 頭の中央のくぼみ〜右翼（奥の翼）
       ctx.moveTo(s * 0.46, 0);
       ctx.bezierCurveTo(s * 0.34, -s * 0.30, s * 0.08, -s * 0.56 + flap * s * 0.2, topTipX, topTipY);
-      // 翼の後縁（美しいS字のえぐれ）
       ctx.bezierCurveTo(-s * 0.16, topTipY * 0.48, -s * 0.24, -s * 0.18, -s * 0.44, -s * 0.04);
-      // 尾の付け根
       ctx.quadraticCurveTo(-s * 0.50, 0, -s * 0.44, s * 0.05);
-      // 手前の翼の後縁
       ctx.bezierCurveTo(-s * 0.24, s * 0.18, -s * 0.14, botTipY * 0.48, botTipX, botTipY);
-      // 手前の翼の前縁
       ctx.bezierCurveTo(s * 0.08, s * 0.52 - flap * s * 0.16, s * 0.34, s * 0.28, s * 0.46, 0);
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // 背中の白い肩模様パッチ（写真6の象徴的な白い模様）
       if (!isPartner) {
         ctx.fillStyle = `rgba(210, 240, 255, ${0.46 * alpha})`;
         ctx.beginPath();
@@ -1604,10 +1623,9 @@
         ctx.beginPath();
         ctx.moveTo(s * 0.34, s * 0.10);
         ctx.bezierCurveTo(s * 0.22, s * 0.26, s * 0.04, s * 0.24, s * 0.02, s * 0.10);
-        ctx.quadraticCurveTo(s * 0.18, s * 0.06, s * 0.34, s * 0.10);
+        ctx.quadraticCurveTo(s * 0.18, -s * 0.06, s * 0.34, s * 0.10);
         ctx.fill();
 
-        // 翼裏〜前縁の白い縁取り
         ctx.strokeStyle = `rgba(220, 246, 255, ${0.42 * alpha})`;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
@@ -1615,7 +1633,6 @@
         ctx.bezierCurveTo(s * 0.34, s * 0.28, s * 0.08, s * 0.52 - flap * s * 0.16, botTipX, botTipY);
         ctx.stroke();
 
-        // 小さな背ビレ
         ctx.fillStyle = `rgba(24, 58, 92, ${0.85 * alpha})`;
         ctx.beginPath();
         ctx.moveTo(-s * 0.36, -s * 0.02);
@@ -1624,7 +1641,6 @@
         ctx.fill();
       }
 
-      // 巻き込んだ頭ビレ（左右の角）
       ctx.fillStyle = `rgba(34, 82, 126, ${0.82 * alpha})`;
       ctx.strokeStyle = `rgba(185, 232, 255, ${0.45 * alpha})`;
       ctx.lineWidth = 1.1;
@@ -1637,7 +1653,6 @@
         ctx.fill(); ctx.stroke();
       }
 
-      // 長くしなやかな尾
       ctx.strokeStyle = `rgba(120, 190, 235, ${0.52 * alpha})`;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -1663,7 +1678,6 @@
       ctx.translate(this.x, this.y);
       ctx.scale(this.dir, 1);
 
-      // 長くたなびく赤い頭冠の糸状ヒレ（写真3）
       ctx.strokeStyle = `rgba(245, 110, 130, ${0.58 * alpha})`;
       ctx.lineWidth = 1.6 * this.scale;
       for (let c = 0; c < 3; c++) {
@@ -1675,7 +1689,6 @@
         ctx.stroke();
       }
 
-      // 長くたなびく腹ビレの2本の糸（写真3の下側の長い糸）
       ctx.strokeStyle = `rgba(245, 145, 155, ${0.52 * alpha})`;
       ctx.lineWidth = 1.2 * this.scale;
       for (let v = 0; v < 2; v++) {
@@ -1686,7 +1699,6 @@
         ctx.stroke();
       }
 
-      // 半透明の赤い背ビレ幕
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y - pts[0].w);
       for (let i = 0; i < pts.length; i++) {
@@ -1697,7 +1709,6 @@
       ctx.fillStyle = `rgba(240, 88, 112, ${0.32 * alpha})`;
       ctx.fill();
 
-      // 銀青色の帯ボディ
       const bg = ctx.createLinearGradient(0, -12 * this.scale, 0, 12 * this.scale);
       bg.addColorStop(0, `rgba(110, 165, 215, ${0.72 * alpha})`);
       bg.addColorStop(0.5, `rgba(195, 232, 255, ${0.76 * alpha})`);
@@ -1713,7 +1724,6 @@
       ctx.lineWidth = 1.0;
       ctx.fill(); ctx.stroke();
 
-      // 体側の青い斑点列＋大きな銀色の目（写真3）
       ctx.fillStyle = `rgba(55, 125, 215, ${0.65 * alpha})`;
       for (let i = 1; i < pts.length - 2; i++) {
         ctx.beginPath();
@@ -1734,7 +1744,6 @@
       ctx.translate(this.x, this.y);
       ctx.scale(this.dir, 1);
 
-      // 8本の力強い腕＋吸盤のドット＋2本の長い触腕（写真2）
       for (let a = -3; a <= 3; a++) {
         const isTentacle = Math.abs(a) === 1;
         const armLen = isTentacle ? s * 1.85 : s * 1.08;
@@ -1751,7 +1760,6 @@
         ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(cx1, cy1, ex, ey); ctx.stroke();
 
-        // 白っぽい吸盤列（写真2）
         if (!isTentacle && Math.abs(a) <= 2) {
           ctx.fillStyle = `rgba(235, 225, 225, ${0.52 * alpha})`;
           for (let k = 1; k <= 5; k++) {
@@ -1763,7 +1771,6 @@
         }
       }
 
-      // 外套膜＋矢尻型のエンペラ（写真2）
       const sg = ctx.createLinearGradient(0, -s * 0.26, 0, s * 0.26);
       sg.addColorStop(0, `rgba(155, 68, 78, ${0.76 * alpha})`);
       sg.addColorStop(0.5, `rgba(195, 125, 132, ${0.72 * alpha})`);
@@ -1774,10 +1781,8 @@
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(s * 0.96, 0);
-      // 矢尻エンペラ
       ctx.lineTo(s * 0.62, -s * 0.26);
       ctx.lineTo(s * 0.46, -s * 0.16);
-      // 長い外套膜
       ctx.bezierCurveTo(s * 0.20, -s * 0.20, -s * 0.08, -s * 0.18, -s * 0.24, -s * 0.14);
       ctx.lineTo(-s * 0.26, s * 0.14);
       ctx.bezierCurveTo(-s * 0.08, s * 0.18, s * 0.20, s * 0.20, s * 0.46, s * 0.16);
@@ -1785,7 +1790,6 @@
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // 頭部の大きな青い瞳の目（写真2）
       ctx.fillStyle = `rgba(225, 240, 250, ${0.88 * alpha})`;
       ctx.beginPath(); ctx.arc(-s * 0.16, s * 0.03, 3.8 * this.scale, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = `rgba(16, 38, 68, ${0.95 * alpha})`;
@@ -1803,7 +1807,6 @@
         ctx.rotate(ang);
         const sz = 6.8 * m.size;
 
-        // 背（青）と腹（銀白）の2トーン魚体
         ctx.fillStyle = `rgba(205, 238, 255, ${glint * alpha})`;
         ctx.beginPath();
         ctx.ellipse(0, 0, sz, sz * 0.27, 0, 0, Math.PI * 2);
@@ -1814,7 +1817,6 @@
         ctx.ellipse(0, -sz * 0.08, sz * 0.92, sz * 0.14, 0, Math.PI, 0);
         ctx.fill();
 
-        // 二股の尾ビレ
         ctx.fillStyle = `rgba(175, 222, 250, ${0.75 * alpha})`;
         ctx.beginPath();
         ctx.moveTo(-sz * 0.85, 0);
@@ -1834,7 +1836,6 @@
       ctx.translate(this.x, this.y);
       ctx.scale(this.dir, 1);
 
-      // 奥側の前ビレ
       ctx.fillStyle = `rgba(38, 92, 86, ${0.55 * alpha})`;
       ctx.beginPath();
       ctx.moveTo(s * 0.16, -s * 0.04);
@@ -1843,7 +1844,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // 頭（丸みと目）＆後ビレ
       ctx.fillStyle = `rgba(68, 148, 132, ${0.78 * alpha})`;
       ctx.beginPath();
       ctx.ellipse(s * 0.62, -s * 0.02, s * 0.22, s * 0.13, -0.1, 0, Math.PI * 2);
@@ -1856,7 +1856,6 @@
       ctx.ellipse(-s * 0.56, s * 0.10, s * 0.18, s * 0.08, 0.32, 0, Math.PI * 2);
       ctx.fill();
 
-      // 甲羅（涙型ドーム＋甲板ライン）
       const tg = ctx.createLinearGradient(0, -s * 0.32, 0, s * 0.20);
       tg.addColorStop(0, `rgba(62, 142, 118, ${0.86 * alpha})`);
       tg.addColorStop(0.7, `rgba(42, 102, 92, ${0.84 * alpha})`);
@@ -1871,7 +1870,6 @@
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // 甲羅プレート線
       ctx.strokeStyle = `rgba(175, 235, 210, ${0.26 * alpha})`;
       ctx.lineWidth = 0.9;
       ctx.beginPath();
@@ -1880,7 +1878,6 @@
       ctx.moveTo(s * 0.12, -s * 0.24); ctx.lineTo(s * 0.08, -s * 0.08);
       ctx.stroke();
 
-      // 手前の大きなオール状前ビレ
       ctx.fillStyle = `rgba(62, 142, 128, ${0.85 * alpha})`;
       ctx.beginPath();
       ctx.moveTo(s * 0.22, s * 0.06);
@@ -1902,7 +1899,6 @@
       ctx.translate(this.x, this.y);
       ctx.scale(this.dir, 1);
 
-      // 提灯の明かりが体前方・顎を照らす淡い光
       const lx = s * 1.15, ly = -s * 0.18 + bob;
       const halo = ctx.createRadialGradient(lx, ly, 1, lx, ly, s * 1.35);
       halo.addColorStop(0, `rgba(255, 245, 175, ${0.55 * glow * alpha})`);
@@ -1911,7 +1907,6 @@
       ctx.fillStyle = halo;
       ctx.beginPath(); ctx.arc(lx, ly, s * 1.35, 0, Math.PI * 2); ctx.fill();
 
-      // 尾ビレ＆ヒレ
       ctx.fillStyle = `rgba(55, 88, 128, ${0.65 * alpha})`;
       ctx.beginPath();
       ctx.moveTo(-s * 0.62, 0);
@@ -1920,7 +1915,6 @@
       ctx.quadraticCurveTo(-s * 0.95, s * 0.36, -s * 0.62, 0);
       ctx.fill();
 
-      // ゴツゴツした体シルエット＋大きな下顎
       const fg = ctx.createLinearGradient(s * 0.7, 0, -s * 0.6, 0);
       fg.addColorStop(0, `rgba(54, 78, 112, ${0.86 * alpha})`);
       fg.addColorStop(1, `rgba(24, 38, 66, ${0.84 * alpha})`);
@@ -1936,7 +1930,6 @@
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // 鋭い歯と小さな目
       ctx.strokeStyle = `rgba(220, 240, 255, ${0.65 * alpha})`;
       ctx.lineWidth = 1.0;
       ctx.beginPath();
@@ -1948,7 +1941,6 @@
       ctx.fillStyle = `rgba(180, 225, 255, ${0.75 * alpha})`;
       ctx.beginPath(); ctx.arc(s * 0.34, -s * 0.12, 2.0 * this.scale, 0, Math.PI * 2); ctx.fill();
 
-      // イリシウム（誘引突起）
       ctx.strokeStyle = `rgba(170, 225, 255, ${0.68 * alpha})`;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -1956,7 +1948,6 @@
       ctx.bezierCurveTo(s * 0.68, -s * 0.92, s * 1.08, -s * 0.65, lx, ly);
       ctx.stroke();
 
-      // 発光芯
       ctx.fillStyle = `rgba(255, 250, 210, ${0.95 * glow * alpha})`;
       ctx.beginPath(); ctx.arc(lx, ly, 3.2 * this.scale, 0, Math.PI * 2); ctx.fill();
 
@@ -1964,7 +1955,6 @@
     }
 
     _drawKingCrab(alpha, time) {
-      // 写真11参考：ゴツゴツした立体甲羅＋3節の長いトゲ付き脚＋左右差のあるハサミ
       const s = 20 * this.scale;
       const slope = (getGroundY(this.x + 10) - getGroundY(this.x - 10)) / 20;
       ctx.save();
@@ -1974,7 +1964,6 @@
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // 奥側の脚（少し暗め）
       ctx.strokeStyle = `rgba(125, 42, 28, ${0.78 * alpha})`;
       for (const side of [-1, 1]) {
         const step = Math.sin(time * 5.8 + (side === 1 ? 1.2 : 4.3)) * 3.5 * this.scale;
@@ -1987,7 +1976,6 @@
         ctx.stroke();
       }
 
-      // 手前の歩脚（3対・関節がはっきり曲がる）
       for (const side of [-1, 1]) {
         for (let i = 0; i < 3; i++) {
           const step = Math.sin(time * 5.8 + i * 2.0 + (side === 1 ? 0 : Math.PI)) * 4.5 * this.scale;
@@ -2012,7 +2000,6 @@
         }
       }
 
-      // ゴツいハサミ脚（右が大きめ）
       for (const side of [-1, 1]) {
         const big = side === 1 ? 1.18 : 0.92;
         const hx = side * s * 0.65 * big, hy = s * 0.24;
@@ -2024,14 +2011,12 @@
         ctx.lineTo(hx, hy);
         ctx.stroke();
 
-        // ハサミの爪
         ctx.fillStyle = `rgba(218, 88, 56, ${0.90 * alpha})`;
         ctx.beginPath();
         ctx.ellipse(hx, hy + s * 0.14 * big, s * 0.16 * big, s * 0.24 * big, side * 0.15, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // トゲのあるハート〜五角形甲羅（写真11）
       const cg = ctx.createRadialGradient(-s * 0.15, -s * 0.32, 2, 0, -s * 0.16, s * 0.85);
       cg.addColorStop(0, `rgba(235, 108, 68, ${0.92 * alpha})`);
       cg.addColorStop(0.65, `rgba(182, 66, 40, ${0.90 * alpha})`);
@@ -2053,7 +2038,6 @@
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // つぶらな目とヒゲ
       ctx.fillStyle = `rgba(25, 16, 16, ${0.92 * alpha})`;
       ctx.beginPath();
       ctx.arc(-s * 0.14, -s * 0.36, 1.8 * this.scale, 0, Math.PI * 2);
@@ -2064,7 +2048,6 @@
     }
 
     _drawMendako(alpha, time) {
-      // 写真10参考：波打つスカートの縁・チラ見えする吸盤・可愛い耳ヒレ・ツヤのある大きな黒目
       const s = 16 * this.scale;
       const flap = Math.sin(time * 6.2 + this.phase);
       const hop = this.hopFactor || 0;
@@ -2072,13 +2055,11 @@
       ctx.translate(this.x, this.y);
       ctx.scale(this.dir, 1);
 
-      // 傘の裏の暗い影（跳ね上がった時に見える吸盤用）
       ctx.fillStyle = `rgba(175, 78, 72, ${0.68 * alpha})`;
       ctx.beginPath();
       ctx.ellipse(0, s * (0.28 + hop * 0.08), s * 1.05, s * (0.18 + hop * 0.10), 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 跳ねたときにチラッと見える白い吸盤（写真10）
       if (hop > 0.18) {
         ctx.fillStyle = `rgba(255, 222, 212, ${0.75 * hop * alpha})`;
         for (let k = -3; k <= 3; k++) {
@@ -2088,7 +2069,6 @@
         }
       }
 
-      // 左右の丸い耳ヒレ
       for (const side of [-1, 1]) {
         ctx.fillStyle = `rgba(248, 152, 134, ${0.84 * alpha})`;
         ctx.beginPath();
@@ -2096,7 +2076,6 @@
         ctx.fill();
       }
 
-      // 傘型ボディ（淡いサーモンピンクの透け感グラデ）
       const mg = ctx.createRadialGradient(0, -s * 0.45, s * 0.15, 0, -s * 0.1, s * 1.25);
       mg.addColorStop(0, `rgba(255, 178, 155, ${0.88 * alpha})`);
       mg.addColorStop(0.65, `rgba(242, 132, 114, ${0.84 * alpha})`);
@@ -2109,7 +2088,6 @@
       ctx.moveTo(-s * 1.10, s * 0.25);
       ctx.bezierCurveTo(-s * 0.85, -s * 0.15, -s * 0.65, -s * 0.85, 0, -s * 0.85);
       ctx.bezierCurveTo(s * 0.65, -s * 0.85, s * 0.85, -s * 0.15, s * 1.10, s * 0.25);
-      // 6つのスカラップ（波打つスカート縁）
       const lobes = 6;
       for (let i = lobes - 1; i >= 0; i--) {
         const xR = -s * 1.10 + (s * 2.20 * (i + 1)) / lobes;
@@ -2122,7 +2100,6 @@
       ctx.closePath();
       ctx.fill(); ctx.stroke();
 
-      // ツヤのある大きな黒目＋白いハイライト（写真10）
       for (const ex of [-s * 0.16, s * 0.36]) {
         ctx.fillStyle = `rgba(18, 14, 22, ${0.92 * alpha})`;
         ctx.beginPath(); ctx.arc(ex, -s * 0.26, s * 0.14, 0, Math.PI * 2); ctx.fill();
@@ -2134,7 +2111,6 @@
     }
 
     _drawChinanago(alpha, time) {
-      // 写真9参考：幅のある細長い体＋チンアナゴ（水玉＆黒斑）とニシキアナゴ（オレンジ縞）＋背ビレ＆大きな目
       const pop = this.hideTimer > 0 ? Math.max(0.08, 1 - Math.min(1, this.hideTimer) * 0.92) : 1.0;
       ctx.save();
       ctx.translate(this.x, this.y);
@@ -2148,7 +2124,6 @@
         const hx = eel.dx + sway + 4, hy = -h;
         const halfW = 3.2;
 
-        // 極細の半透明背ビレ（写真9の右側に見える半透明ヒレ）
         ctx.strokeStyle = `rgba(220, 240, 255, ${0.32 * alpha})`;
         ctx.lineWidth = 2.0;
         ctx.beginPath();
@@ -2156,7 +2131,6 @@
         ctx.quadraticCurveTo(cx - halfW - 1.5, cy, hx - halfW * 0.6, hy + 8);
         ctx.stroke();
 
-        // 体の面塗り（中心線の左右に太さを持たせて丸い頭で閉じる）
         ctx.fillStyle = eel.isNishiki ? `rgba(246, 244, 232, ${0.92 * alpha})` : `rgba(228, 230, 218, ${0.90 * alpha})`;
         ctx.beginPath();
         ctx.moveTo(x0 - halfW, y0);
@@ -2166,11 +2140,9 @@
         ctx.closePath();
         ctx.fill();
 
-        // 模様（クリップ内で縞または水玉を描画）
         ctx.save();
         ctx.clip();
         if (eel.isNishiki) {
-          // ニシキアナゴの鮮やかなオレンジ横縞
           ctx.fillStyle = `rgba(235, 142, 26, ${0.92 * alpha})`;
           for (let y = -6; y > -h + 4; y -= 12) {
             const frac = -y / h;
@@ -2178,20 +2150,17 @@
             ctx.fillRect(px - 6, y - 2.8, 12, 5.2);
           }
         } else {
-          // チンアナゴの水玉＆首元の黒斑
           ctx.fillStyle = `rgba(68, 66, 58, ${0.65 * alpha})`;
           for (let y = -5; y > -h + 5; y -= 5.5) {
             const frac = -y / h;
             const px = x0 + sway * frac + 2 * frac;
             ctx.beginPath(); ctx.arc(px + ((Math.round(y) % 2 === 0) ? -1.4 : 1.4), y, 1.0, 0, Math.PI * 2); ctx.fill();
           }
-          // 特徴的な黒い丸斑点
           ctx.fillStyle = `rgba(38, 36, 32, ${0.88 * alpha})`;
           ctx.beginPath(); ctx.arc(x0 + sway * 0.72 + 2.5, -h * 0.72, 2.0, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
 
-        // 愛嬌のある目（黄色の縁取り＋黒目）
         if (pop > 0.35) {
           ctx.fillStyle = `rgba(248, 215, 78, ${0.95 * alpha})`;
           ctx.beginPath(); ctx.arc(hx + 0.8, hy - 0.5, 1.7, 0, Math.PI * 2); ctx.fill();
@@ -2412,7 +2381,6 @@
       }
     }
 
-    // 月光のハロー＆水面へ伸びる光の揺らぎ（写真1・7参考）
     const haloR = mr * (2.7 + Math.sin(time * 1.2) * 0.12);
     const halo = ctx.createRadialGradient(mx, my, mr * 0.6, mx, my, haloR);
     if (eclipseDeep > 0.15) {
@@ -2427,7 +2395,6 @@
     ctx.fillStyle = halo;
     ctx.beginPath(); ctx.arc(mx, my, haloR, 0, Math.PI * 2); ctx.fill();
 
-    // 月の真下へ伸びる揺れる光の道
     const shimmerCol = eclipseDeep > 0.25 ? '210, 95, 70' : '245, 225, 175';
     for (let r = 0; r < 6; r++) {
       const ry = my + mr * 1.2 + r * 26;
@@ -2443,7 +2410,6 @@
     ctx.arc(mx, my, mr, 0, Math.PI * 2);
     ctx.clip();
 
-    // 金色〜銀白の満月グラデーション（写真1）
     const moonG = ctx.createRadialGradient(mx - mr * 0.2, my - mr * 0.2, mr * 0.1, mx, my, mr);
     moonG.addColorStop(0, `rgba(255, 248, 220, ${0.92 * alpha})`);
     moonG.addColorStop(0.75, `rgba(240, 214, 158, ${0.84 * alpha})`);
@@ -2451,14 +2417,12 @@
     ctx.fillStyle = moonG;
     ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
 
-    // 海（クレーター陰影）
     ctx.fillStyle = `rgba(128, 112, 88, ${0.24 * alpha})`;
     ctx.beginPath(); ctx.arc(mx - mr * 0.26, my - mr * 0.16, mr * 0.28, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(mx + mr * 0.22, my + mr * 0.12, mr * 0.22, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(mx - mr * 0.05, my + mr * 0.34, mr * 0.18, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(mx + mr * 0.08, my - mr * 0.38, mr * 0.15, 0, Math.PI * 2); ctx.fill();
 
-    // 皆既月食（写真7のような深い赤銅ブラッドムーン）
     if (moonEvent.isEclipse) {
       const sx = mx + shadowOffsetRatio * mr;
       const sy = my + shadowOffsetRatio * mr * 0.25;
@@ -2766,8 +2730,7 @@
       ctx.quadraticCurveTo(0, -hSize + 2, 5 + t * 2, -hSize);
       ctx.quadraticCurveTo(5 + t * 2, -hSize * 0.6, 3.5, 0);
       ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.restore();
+      ctx.fill(); ctx.restore();
     } else if (st === 'polyp') {
       const t = (nextLife.segP - 0.62) / 0.18;
       const pH = 14 + t * 8;
@@ -3462,7 +3425,7 @@
       lastReadCursorInChap = verseIdx;
     }
 
-    if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
+if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
       return;
     }
     lastEffectVerseIdx = verseIdx;
@@ -3514,8 +3477,7 @@
         }
         for (const j of jellies) j.joyTimer = 3.2;
         for (let k = 0; k < 14; k++) planktons.push(new Plankton(rand(width * 0.2, width * 0.8), rand(height * 0.1, height * 0.5), true));
-      } else if (newTen > oldTen
-) {
+      } else if (newTen > oldTen) {
         const pearlNum = Math.floor((readCount % 100) / 10);
         const px = width * (0.30 + ((pearlNum - 1) / 8) * 0.40);
         const py = getGroundY(px) - 5;
@@ -3621,6 +3583,7 @@
     saveState();
   }
 
+  // ★ 固有名詞辞書＆音響正規化を活用した新スコアリング関数
   function calcVerseMatchScore(item, spoken, spokenSkel, isExpected, allowSkel, skelThresh) {
     const target = item.norm;
     if (target.length < 3) return 0;
@@ -3630,15 +3593,39 @@
 
     if (win.includes(target)) return 1.0;
 
+    // ① 通常バイグラム一致
+    let cov = 0;
     const minSpoken = Math.min(8, Math.max(4, Math.floor(target.length * 0.55)));
     if (win.length >= minSpoken) {
-      const cov = calcBigramCoverage(target, win);
-      const threshold = isExpected
-        ? (target.length <= 12 ? 0.60 : (target.length <= 28 ? 0.52 : 0.46))
-        : (target.length <= 12 ? 0.85 : 0.76);
-      if (cov >= threshold) return cov;
+      cov = calcBigramCoverage(target, win);
     }
 
+    // ② 音素バイグラム一致（長音や清濁のブレを吸収）
+    if (cov < 0.80) {
+      const pTarget = item.phonetic;
+      const pWin = toPhonetic(win);
+      if (pWin.includes(pTarget)) return 0.96;
+      const pCov = calcBigramCoverage(pTarget, pWin);
+      if (pCov > cov) cov = pCov;
+    }
+
+    // ③ 固有名詞アンカー・ボーナス判定
+    if (item.names && item.names.length > 0) {
+      for (const n of item.names) {
+        if (n.length >= 3 && (win.includes(n) || toPhonetic(win).includes(toPhonetic(n)))) {
+          cov = Math.min(1.0, cov + 0.16);
+          break;
+        }
+      }
+    }
+
+    const threshold = isExpected
+      ? (target.length <= 12 ? 0.56 : (target.length <= 28 ? 0.48 : 0.42))
+      : (target.length <= 12 ? 0.82 : 0.74);
+
+    if (cov >= threshold) return cov;
+
+    // ④ スケルトン一致判定
     if (allowSkel && item.kanaLen >= 6) {
       const skelWin = spokenSkel.slice(-Math.max(30, Math.floor(item.skel.length * 2.2) + 16));
       if (skelWin.includes(item.skel)) return 0.95;
@@ -3661,7 +3648,7 @@
       let pos = expectedPos;
       for (let step = 0; step < 5 && pos < list.length; step++) {
         const item = list[pos];
-        const skelThresh = step === 0 ? 0.72 : 0.84;
+        const skelThresh = step === 0 ? 0.70 : 0.82;
         const score = calcVerseMatchScore(item, spoken, spokenSkel, true, step <= 1, skelThresh);
         if (score > 0) {
           const wasUnread = save.readMask[item.idx] === 0;
@@ -3889,7 +3876,8 @@
 
   function matchSpokenText(rawSpoken, allowFallback = true, isFinal = true) {
     if (!hasFullData) return;
-    const spoken = normalizeText(rawSpoken);
+    const repaired = repairBiblicalSpeechText(rawSpoken);
+    const spoken = normalizeText(repaired);
     if (spoken.length < 3) return;
     const spokenSkel = toKanaSkeleton(spoken);
 
@@ -4600,18 +4588,15 @@
 
       const x = slot.xRatio * width;
       const y = getGroundY(x) + 4;
-      // Lv1の時点からしっかりボリュームが出せる成長カーブ
       const growRatio = Math.min(1.0, 0.56 + (lv - 1) * 0.11);
       const glowLv = Math.max(0, lv - 3);
 
-      // 根元の岩・砂地の接地影（静止図形・超軽量）
       ctx.fillStyle = 'rgba(2, 10, 22, 0.55)';
       ctx.beginPath();
       ctx.ellipse(x, y, 16 * growRatio, 4.5 * growRatio, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (slot.type === 'seaweed') {
-        // 海藻の群生（1株あたり4枚の葉＋気胞）
         const swayBase = Math.sin(time * 1.35 + slot.phase);
         const lum = Math.min(68, 44 + glowLv * 5);
         for (let b = 0; b < slot.blades.length; b++) {
@@ -4636,7 +4621,6 @@
           ctx.fill();
           ctx.stroke();
 
-          // 気胞（丸い浮き袋）
           ctx.fillStyle = `hsla(${slot.hue + 22}, 86%, ${lum + 18}%, 0.65)`;
           for (const bf of bl.bladders) {
             const px = bx + (tx - bx) * bf * 0.85;
@@ -4645,7 +4629,6 @@
           }
         }
       } else if (slot.type === 'coral') {
-        // 枝サンゴ（写真5参考：事前計算した分岐骨格＋先端ポリプの発光）
         const sc = slot.coralScale * growRatio;
         const lum = Math.min(76, 54 + glowLv * 5);
         ctx.lineCap = 'round';
@@ -4662,18 +4645,15 @@
           ctx.quadraticCurveTo(x1, y1, x2, y2);
           ctx.stroke();
 
-          // 枝先の丸いポリプ粒
           ctx.fillStyle = `hsla(${(slot.hue + 18) % 360}, 95%, ${lum + 16}%, ${0.72 + Math.min(0.25, glowLv * 0.06)})`;
           ctx.beginPath();
           ctx.arc(x2, y2, br.tipR * sc, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (slot.type === 'anemone') {
-        // イソギンチャク（ふっくらした台座＋ゆらめく11本の触手＋光る先端）
         const lum = Math.min(76, 52 + glowLv * 5);
         const swayBase = Math.sin(time * 1.7 + slot.phase) * 4.5 * growRatio;
 
-        // 触手
         ctx.lineCap = 'round';
         for (let t = 0; t < slot.tentacles.length; t++) {
           const tn = slot.tentacles[t];
@@ -4692,13 +4672,11 @@
           ctx.beginPath(); ctx.arc(tx, ty, tn.w * 0.62 * growRatio, 0, Math.PI * 2); ctx.fill();
         }
 
-        // 口盤（台座）
         ctx.fillStyle = `hsla(${slot.hue}, 64%, ${lum - 14}%, 0.85)`;
         ctx.beginPath();
         ctx.ellipse(x, y - 3 * growRatio, 12 * growRatio, 6 * growRatio, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // 熱水チムニー（添付写真参考：ゴツゴツした鉱物尖塔＋根元チューブワーム＋立ち上る熱水プルーム）
         for (let sIdx = 0; sIdx < slot.spires.length; sIdx++) {
           const sp = slot.spires[sIdx];
           if (lv < sp.minLv) continue;
@@ -4709,7 +4687,6 @@
           const w = sp.baseW * (0.76 + 0.24 * hGrow);
           const topY = y - h;
 
-          // 1. 立ち上る熱水の煙（ステートレス計算で配列負荷ゼロ）
           const plumeH = 36 + hGrow * 54 + Math.min(24, lv * 4);
           for (let k = 0; k < 6; k++) {
             const t = ((time * sp.smokeSpeed + sp.smokePhase + k / 6) % 1 + 1) % 1;
@@ -4730,7 +4707,6 @@
             ctx.fill();
           }
 
-          // 2. ゴツゴツしたチムニー岩塔本体（左側が明るめの白灰・本体は青灰岩）
           ctx.fillStyle = 'rgba(42, 54, 68, 0.92)';
           ctx.strokeStyle = 'rgba(155, 185, 210, 0.35)';
           ctx.lineWidth = 0.9;
@@ -4746,7 +4722,6 @@
           ctx.fill();
           ctx.stroke();
 
-          // 3. 鉱物パッチ（根元の赤茶酸化鉄・表面の白い鉱物結晶・暗灰塊）
           for (const pt of sp.patches) {
             if (pt.tone === 0) ctx.fillStyle = 'rgba(24, 34, 46, 0.85)';
             else if (pt.tone === 1) ctx.fillStyle = 'rgba(202, 224, 240, 0.62)';
@@ -4757,7 +4732,6 @@
           }
         }
 
-        // 4. 根元のハオリムシ（チューブワーム：写真1の根元の白い束）
         if (lv >= 2) {
           ctx.lineCap = 'round';
           for (const wm of slot.worms) {
@@ -4775,7 +4749,6 @@
       }
     }
 
-    // 10節ごとの真珠（9個）
     for (let p = 0; p < pearlCount; p++) {
       const px = width * (0.30 + (p / 8) * 0.40);
       const py = getGroundY(px) - 6;
@@ -4833,12 +4806,12 @@
     // 1. 満月／皆既月食
     const moonInfo = drawMoonBackdrop(time);
 
-    // 2. 遠景ゲストレイヤー（ザトウクジラ・ジンベエザメ・マンタ・リュウグウノツカイ・ダイオウイカ）
+    // 2. 遠景ゲストレイヤー
     for (const g of activeGuests) {
       if (g.spec.layer === 'bg') g.draw(time);
     }
 
-    // 3. 水面からの光の筋（通常進捗 ＋ 月光）
+    // 3. 水面からの光の筋
     if (progress >= 0.15 || moonInfo.alpha > 0) {
       const baseRay = progress >= 0.15 ? Math.min(0.14, (progress - 0.10) * 0.16) * (1 - d * 0.7) : 0;
       const moonRay = moonInfo.alpha * 0.12;
@@ -4874,7 +4847,7 @@
     // 5. 固定36スロット豪華庭園＆真珠
     drawGardenAndPearls(time, progress);
 
-    // 6. 海底ゲストレイヤー（タラバガニ・メンダコ・チンアナゴ）
+    // 6. 海底ゲストレイヤー
     for (const g of activeGuests) {
       if (g.spec.layer === 'ground') g.draw(time);
     }
@@ -4904,12 +4877,12 @@
 
     for (const f of fish) { f.update(dt, time); f.draw(); }
 
-    // 8. 中景ゲストレイヤー（イワシの群れ・アオウミガメ・チョウチンアンコウ）
+    // 8. 中景ゲストレイヤー
     for (const g of activeGuests) {
       if (g.spec.layer === 'mid') g.draw(time);
     }
 
-    // 9. 加算合成レイヤー（サンゴ卵・昇華・エサ・発光ゲスト・クラゲ）
+    // 9. 加算合成レイヤー
     ctx.globalCompositeOperation = 'lighter';
     for (let i = coralEggs.length - 1; i >= 0; i--) {
       coralEggs[i].update(dt, time);
