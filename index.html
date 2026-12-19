@@ -273,73 +273,60 @@
     .verses-list { padding: 6px 10px; font-size: 13.5px; line-height: 1.65; }
   }
 
-  /* === スマホ縦向き：下半分のボトムシート形式 ＆ ボタン最小化 === */
+ /* === スマホ縦向き：下半分のボトムシート形式 ＆ ボタン・上部UI最適化 === */
   @media (max-width: 600px) and (orientation: portrait) {
-    /* ★ 聖書表示中は水替え・エサ・音・聖書ボタンを消し、縦の圧迫を完全解消 */
-    body:has(#bible-drawer.open) #btn-clean,
-    body.drawer-open #btn-clean,
-    body:has(#bible-drawer.open) #btn-feed,
-    body.drawer-open #btn-feed,
-    body:has(#bible-drawer.open) #btn-bible,
-    body.drawer-open #btn-bible,
-    body:has(#bible-drawer.open) #btn-sound,
-    body.drawer-open #btn-sound,
+    /* 聖書表示中は下部バー・操作説明を丸ごと非表示（🎤🔊は聖書ヘッダに移動） */
+    body:has(#bible-drawer.open) #bottom-bar,
+    body.drawer-open #bottom-bar,
     body:has(#bible-drawer.open) .care-panel,
     body.drawer-open .care-panel {
       display: none !important;
     }
 
-    /* 朗読・読み上げボタンを画面右下にコンパクトな丸薬型で配置 */
-    body:has(#bible-drawer.open) #bottom-bar,
-    body.drawer-open #bottom-bar {
-      justify-content: flex-end;
-      bottom: max(6px, env(safe-area-inset-bottom));
-      left: auto;
-      right: max(10px, env(safe-area-inset-right));
-    }
-    body:has(#bible-drawer.open) .controls,
-    body.drawer-open .controls {
-      gap: 8px;
-    }
-    body:has(#bible-drawer.open) #btn-mic,
-    body.drawer-open #btn-mic,
-    body:has(#bible-drawer.open) #btn-tts,
-    body.drawer-open #btn-tts {
-      padding: 6px 12px;
-      font-size: 13px;
-      min-width: 44px;
-      border-radius: 20px;
-    }
-
-    /* 聖書パネルを下部54%のボトムシートに設定（ボタンの真上に配置） */
+    /* 聖書パネルを下端ギリギリまで広げ、ヘッダをコンパクトに */
     #bible-drawer {
       top: auto !important;
-      bottom: calc(max(6px, env(safe-area-inset-bottom)) + 44px) !important;
+      bottom: max(8px, env(safe-area-inset-bottom)) !important;
       left: max(8px, env(safe-area-inset-left)) !important;
       right: max(8px, env(safe-area-inset-right)) !important;
       width: auto !important;
       max-width: none !important;
-      height: 54dvh !important;
+      height: 58dvh !important;
       background: rgba(5, 16, 32, 0.90) !important;
       box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.65);
     }
 
-    /* 上部メーターを最小化してクラゲの遊泳スペース（上部約45%）を広々確保 */
+    /* 上部メーターは「節数・％・真珠」の1行のみ表示（3本ゲージ・図鑑・ゲストを隠す） */
+    body:has(#bible-drawer.open) #stats-bible,
+    body.drawer-open #stats-bible,
     body:has(#bible-drawer.open) #stats-pearl,
     body.drawer-open #stats-pearl,
     body:has(#bible-drawer.open) #stats-tank,
     body.drawer-open #stats-tank,
-    body:has(#bible-drawer.open) .bar-pearl,
-    body.drawer-open .bar-pearl,
-    body:has(#bible-drawer.open) .bar-water,
-    body.drawer-open .bar-water {
+    body:has(#bible-drawer.open) #top-bar .bar-bg,
+    body.drawer-open #top-bar .bar-bg,
+    body:has(#bible-drawer.open) #top-bar .stat-row,
+    body.drawer-open #top-bar .stat-row {
       display: none !important;
     }
+    body:has(#bible-drawer.open) #stats-compact,
+    body.drawer-open #stats-compact {
+      display: block !important;
+      font-size: 12px;
+      color: #cceaff;
+    }
     body:has(#bible-drawer.open) .progress-wrap,
-    body.drawer-open .progress-wrap { padding: 6px 10px; }
+    body.drawer-open .progress-wrap {
+      padding: 6px 10px;
+      width: auto;
+    }
 
-    .drawer-head { padding: 5px 8px; gap: 4px; }
-    .drawer-head select { font-size: 13px; padding: 4px 6px; }
+    .drawer-head { padding: 6px 8px; gap: 5px; }
+    #drawer-row-main { flex-wrap: nowrap; gap: 5px; }
+    #drawer-row-main select { min-width: 0; font-size: 13px; padding: 5px 6px; }
+    #drawer-row-main button { flex: 0 0 auto; padding: 5px 9px; font-size: 13px; min-width: 34px; }
+    #drawer-row-sub { flex-wrap: nowrap; gap: 6px; font-size: 11px; }
+    #drawer-row-sub button { padding: 3px 7px; font-size: 12px; }
     .verses-list { padding: 8px 10px; font-size: 14px; line-height: 1.7; }
     .verse-item { padding: 8px 9px; margin-bottom: 6px; }
   }
@@ -351,6 +338,7 @@
 
 <div id="top-bar">
   <div class="panel progress-wrap">
+   <div id="stats-compact" style="display:none;">0 / 0 節 (0.00%) | 真珠 0/9</div>
     <div id="stats-bible">聖書通読: 0 / 0 節 (0.00%)</div>
     <div class="bar-bg"><div id="bar-bible" class="bar-fill"></div></div>
     <div id="stats-pearl" class="sub-stat">真珠: 0/9 (あと10節で真珠) | 庭園開花: 0回</div>
@@ -387,16 +375,16 @@
 
 <div id="bible-drawer">
   <div class="drawer-head">
-    <div class="drawer-row">
+    <div id="drawer-row-main" class="drawer-row">
       <select id="sel-book"></select>
       <select id="sel-chapter"></select>
       <button id="btn-export" type="button" class="mini-btn" title="セーブ書出" style="padding:6px 9px; font-size:13px;">💾</button>
       <button id="btn-import" type="button" class="mini-btn" title="復元" style="padding:6px 9px; font-size:13px;">📥</button>
       <button id="btn-close-bible" type="button" style="padding:6px 11px;">✕</button>
     </div>
-    <div class="drawer-row" style="font-size:11.5px; justify-content:space-between;">
+    <div id="drawer-row-sub" class="drawer-row" style="font-size:11.5px; justify-content:space-between;">
       <span id="book-progress">この書の既読: 0%</span>
-      <label class="chk"><input type="checkbox" id="chk-tts-mark" checked> 読み上げでも既読</label>
+      <label class="chk"><input type="checkbox" id="chk-tts-mark" checked> <span id="chk-tts-label">読み上げでも既読</span></label>
     </div>
     <div id="setup-box" class="setup-box">
       <b>📖 聖書データが未読込です</b><br>
@@ -889,7 +877,7 @@
     }
     if (botBar) {
       const r = botBar.getBoundingClientRect();
-      uiInsets.bottom = Math.max(60, height - r.top);
+      uiInsets.bottom = r.height > 0 ? Math.max(60, height - r.top) : 60;
       const drawerEl = document.getElementById('bible-drawer');
       if (drawerEl) {
         drawerEl.style.bottom = `${Math.ceil(uiInsets.bottom + 8)}px`;
@@ -3506,6 +3494,7 @@
       j.x = clamp(j.x, 40, Math.max(40, width - 40));
       j.y = clamp(j.y, 40, Math.max(40, height - 40));
     }
+   syncDrawerControls();
     updateUIInsets();
   }
   window.addEventListener('resize', resize);
@@ -4136,9 +4125,19 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     for (const idx of bIndices) if (save.readMask[idx]) bRead++;
     const bp = bIndices.length ? ((bRead / bIndices.length) * 100).toFixed(1) : '0.0';
     const doneMark = completedBooks.has(save.bookIdx) ? ' 🌕読了' : '';
+    const isPortraitDrawer = window.matchMedia('(max-width: 600px) and (orientation: portrait)').matches && drawer.classList.contains('open');
     document.getElementById('book-progress').textContent = hasFullData
-      ? `${BOOKS[save.bookIdx].name} 既読: ${bRead}/${bIndices.length}節 (${bp}%)${doneMark}`
+      ? (isPortraitDrawer
+          ? `${BOOKS[save.bookIdx].name} ${bRead}/${bIndices.length} (${bp}%)${doneMark}`
+          : `${BOOKS[save.bookIdx].name} 既読: ${bRead}/${bIndices.length}節 (${bp}%)${doneMark}`)
       : '聖書データ未読込';
+
+    const statsCompact = document.getElementById('stats-compact');
+    if (statsCompact) {
+      statsCompact.textContent = hasFullData
+        ? `${readCount.toLocaleString()} / ${TOTAL_VERSES.toLocaleString()} 節 (${pct}%) | 真珠 ${pearlCount}/9`
+        : '聖書通読: 未読込';
+    }
 
     updateZukanButton();
     updateGuestStatusLabel();
@@ -4229,12 +4228,45 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     renderVerses(false); saveState();
   });
 
+ function syncDrawerControls() {
+    const controlsEl = document.querySelector('#bottom-bar .controls');
+    const drawerEl = document.getElementById('bible-drawer');
+    const rowMain = document.getElementById('drawer-row-main');
+    const rowSub = document.getElementById('drawer-row-sub');
+    const micBtnEl = document.getElementById('btn-mic');
+    const ttsBtnEl = document.getElementById('btn-tts');
+    const btnExport = document.getElementById('btn-export');
+    const btnImport = document.getElementById('btn-import');
+    const btnClose = document.getElementById('btn-close-bible');
+    const btnClean = document.getElementById('btn-clean');
+    const chkLabel = document.getElementById('chk-tts-label');
+    if (!controlsEl || !drawerEl || !rowMain || !rowSub || !micBtnEl || !ttsBtnEl) return;
+
+    const isPortrait = window.matchMedia('(max-width: 600px) and (orientation: portrait)').matches;
+    const moveIntoDrawer = isPortrait && drawerEl.classList.contains('open');
+    if (moveIntoDrawer) {
+      rowMain.insertBefore(micBtnEl, btnClose);
+      rowMain.insertBefore(ttsBtnEl, btnClose);
+      rowSub.appendChild(btnExport);
+      rowSub.appendChild(btnImport);
+      if (chkLabel) chkLabel.textContent = '読上既読';
+    } else {
+      controlsEl.insertBefore(micBtnEl, btnClean);
+      controlsEl.insertBefore(ttsBtnEl, btnClean);
+      rowMain.insertBefore(btnExport, btnClose);
+      rowMain.insertBefore(btnImport, btnClose);
+      if (chkLabel) chkLabel.textContent = '読み上げでも既読';
+    }
+  }
+
   const toggleDrawerState = (isOpen) => {
     drawer.classList.toggle('open', isOpen);
     const isD = drawer.classList.contains('open');
     document.body.classList.toggle('drawer-open', isD);
+    syncDrawerControls();
     updateMicBtn();
     btnTts.textContent = ttsActive ? '⏹' : (isD ? '🔊' : '🔊 読み上げ');
+    updateUI(false);
   };
   document.getElementById('btn-bible').addEventListener('click', () => toggleDrawerState());
   document.getElementById('btn-close-bible').addEventListener('click', () => toggleDrawerState(false));
@@ -4546,8 +4578,8 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
 
   function updateMicBtn() {
     const isDrawer = document.body.classList.contains('drawer-open');
-    if (isDrawer) {
-      btnMic.textContent = micActive ? '🎤 ON' : '🎤';
+   if (isDrawer) {
+      btnMic.textContent = '🎤';
     } else {
       btnMic.textContent = micActive ? '🎤 朗読: ON' : '🎤 朗読: OFF';
     }
