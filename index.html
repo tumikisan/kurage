@@ -228,44 +228,103 @@
     body.drawer-open .care-panel {
       display: none !important;
     }
+
+    /* ★ 聖書表示中は水替え・エサ・聖書・音ボタンを非表示にし、左下スペースを最小化 */
+    body:has(#bible-drawer.open) #btn-clean,
+    body.drawer-open #btn-clean,
+    body:has(#bible-drawer.open) #btn-feed,
+    body.drawer-open #btn-feed,
+    body:has(#bible-drawer.open) #btn-bible,
+    body.drawer-open #btn-bible,
+    body:has(#bible-drawer.open) #btn-sound,
+    body.drawer-open #btn-sound {
+      display: none !important;
+    }
+
     body:has(#bible-drawer.open) #bottom-bar,
     body.drawer-open #bottom-bar {
       right: auto;
-      max-width: 38vw;
-      bottom: max(6px, env(safe-area-inset-bottom));
+      bottom: max(8px, env(safe-area-inset-bottom));
+      left: max(8px, env(safe-area-inset-left));
     }
-    body:has(#bible-drawer.open) .controls button,
-    body.drawer-open .controls button {
-      padding: 5px 8px;
-      font-size: 11px;
+    body:has(#bible-drawer.open) .controls,
+    body.drawer-open .controls {
+      display: flex; gap: 6px;
     }
+    body:has(#bible-drawer.open) #btn-mic,
+    body.drawer-open #btn-mic,
+    body:has(#bible-drawer.open) #btn-tts,
+    body.drawer-open #btn-tts {
+      padding: 6px 10px;
+      font-size: 13px;
+      min-width: 44px;
+    }
+
+    /* 聖書パネルを右側全体に広げ、フッター削除に伴い下端まで本文を敷き詰める */
     #bible-drawer {
       top: max(6px, env(safe-area-inset-top)) !important;
       bottom: max(6px, env(safe-area-inset-bottom)) !important;
       right: max(8px, env(safe-area-inset-right)) !important;
-      width: 58vw !important;
-      max-width: 560px !important;
+      width: 60vw !important;
+      max-width: 580px !important;
     }
-    .drawer-head { padding: 6px 10px; gap: 5px; }
+    .drawer-head { padding: 5px 8px; gap: 4px; }
     .drawer-head select { font-size: 13px; padding: 4px 6px; }
-    .drawer-foot { padding: 5px 10px; gap: 4px; }
-    .drawer-foot input[type="text"] { font-size: 13px; padding: 5px 7px; }
-    .verses-list { padding: 6px 10px; font-size: 13.5px; line-height: 1.6; }
+    .verses-list { padding: 6px 10px; font-size: 13.5px; line-height: 1.65; }
   }
 
-  /* === スマホ縦向き：下半分のボトムシート形式にしてクラゲを見える化 === */
+  /* === スマホ縦向き：下半分のボトムシート形式 ＆ ボタン最小化 === */
   @media (max-width: 600px) and (orientation: portrait) {
+    /* ★ 聖書表示中は水替え・エサ・音・聖書ボタンを消し、縦の圧迫を完全解消 */
+    body:has(#bible-drawer.open) #btn-clean,
+    body.drawer-open #btn-clean,
+    body:has(#bible-drawer.open) #btn-feed,
+    body.drawer-open #btn-feed,
+    body:has(#bible-drawer.open) #btn-bible,
+    body.drawer-open #btn-bible,
+    body:has(#bible-drawer.open) #btn-sound,
+    body.drawer-open #btn-sound,
+    body:has(#bible-drawer.open) .care-panel,
+    body.drawer-open .care-panel {
+      display: none !important;
+    }
+
+    /* 朗読・読み上げボタンを画面右下にコンパクトな丸薬型で配置 */
+    body:has(#bible-drawer.open) #bottom-bar,
+    body.drawer-open #bottom-bar {
+      justify-content: flex-end;
+      bottom: max(6px, env(safe-area-inset-bottom));
+      left: auto;
+      right: max(10px, env(safe-area-inset-right));
+    }
+    body:has(#bible-drawer.open) .controls,
+    body.drawer-open .controls {
+      gap: 8px;
+    }
+    body:has(#bible-drawer.open) #btn-mic,
+    body.drawer-open #btn-mic,
+    body:has(#bible-drawer.open) #btn-tts,
+    body.drawer-open #btn-tts {
+      padding: 6px 12px;
+      font-size: 13px;
+      min-width: 44px;
+      border-radius: 20px;
+    }
+
+    /* 聖書パネルを下部54%のボトムシートに設定（ボタンの真上に配置） */
     #bible-drawer {
       top: auto !important;
-      bottom: calc(max(10px, env(safe-area-inset-bottom)) + 52px) !important;
+      bottom: calc(max(6px, env(safe-area-inset-bottom)) + 44px) !important;
       left: max(8px, env(safe-area-inset-left)) !important;
       right: max(8px, env(safe-area-inset-right)) !important;
       width: auto !important;
       max-width: none !important;
-      height: 52dvh !important;
-      background: rgba(5, 16, 32, 0.88) !important;
+      height: 54dvh !important;
+      background: rgba(5, 16, 32, 0.90) !important;
       box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.65);
     }
+
+    /* 上部メーターを最小化してクラゲの遊泳スペース（上部約45%）を広々確保 */
     body:has(#bible-drawer.open) #stats-pearl,
     body.drawer-open #stats-pearl,
     body:has(#bible-drawer.open) #stats-tank,
@@ -273,13 +332,14 @@
     body:has(#bible-drawer.open) .bar-pearl,
     body.drawer-open .bar-pearl,
     body:has(#bible-drawer.open) .bar-water,
-    body.drawer-open .bar-water,
-    body:has(#bible-drawer.open) .care-panel,
-    body.drawer-open .care-panel {
+    body.drawer-open .bar-water {
       display: none !important;
     }
     body:has(#bible-drawer.open) .progress-wrap,
     body.drawer-open .progress-wrap { padding: 6px 10px; }
+
+    .drawer-head { padding: 5px 8px; gap: 4px; }
+    .drawer-head select { font-size: 13px; padding: 4px 6px; }
     .verses-list { padding: 8px 10px; font-size: 14px; line-height: 1.7; }
     .verse-item { padding: 8px 9px; margin-bottom: 6px; }
   }
@@ -330,38 +390,28 @@
     <div class="drawer-row">
       <select id="sel-book"></select>
       <select id="sel-chapter"></select>
-      <button id="btn-close-bible" type="button" style="padding:7px 12px;">✕</button>
+      <button id="btn-export" type="button" class="mini-btn" title="セーブ書出" style="padding:6px 9px; font-size:13px;">💾</button>
+      <button id="btn-import" type="button" class="mini-btn" title="復元" style="padding:6px 9px; font-size:13px;">📥</button>
+      <button id="btn-close-bible" type="button" style="padding:6px 11px;">✕</button>
     </div>
-    <div class="drawer-row" style="font-size:12px; justify-content:space-between;">
+    <div class="drawer-row" style="font-size:11.5px; justify-content:space-between;">
       <span id="book-progress">この書の既読: 0%</span>
       <label class="chk"><input type="checkbox" id="chk-tts-mark" checked> 読み上げでも既読</label>
     </div>
     <div id="setup-box" class="setup-box">
       <b>📖 聖書データが未読込です</b><br>
-      端末内の <b>nwt_J.txt.zip</b>（または展開後の全 .txt）を選択してください。一度読み込むと自動保存されます。
+      端末内の <b>nwt_J.txt.zip</b>（または展開後の全 .txt）を選択してください。
       <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
-        <button id="btn-load-zip" type="button" class="primary-btn" style="padding:7px 11px; font-size:12px;">📦 ZIPを選択 (nwt_J.txt.zip)</button>
+        <button id="btn-load-zip" type="button" class="primary-btn" style="padding:7px 11px; font-size:12px;">📦 ZIPを選択</button>
         <button id="btn-load-txts" type="button" style="padding:7px 10px; font-size:12px;">📄 .txt複数選択</button>
       </div>
     </div>
   </div>
   <div id="verses-list" class="verses-list"></div>
-  <div class="drawer-foot">
-    <div class="drawer-foot-row">
-      <input type="text" id="manual-input" placeholder="テスト用：朗読文を入力して判定">
-      <button id="btn-manual" type="button">判定</button>
-    </div>
-    <div class="drawer-foot-row" style="justify-content:space-between;">
-      <div style="display:flex; gap:5px; flex-wrap:wrap;">
-        <button id="btn-reload-zip" type="button" class="mini-btn">📦 ZIP再読込</button>
-        <button id="btn-export" type="button" class="mini-btn">💾 セーブ書出</button>
-        <button id="btn-import" type="button" class="mini-btn">📥 復元</button>
-      </div>
-      <input type="file" id="file-zip" accept=".zip,application/zip,application/x-zip-compressed" style="display:none;">
-      <input type="file" id="file-txts" accept=".txt,text/plain" multiple style="display:none;">
-      <input type="file" id="file-save-import" accept=".json,application/json" style="display:none;">
-    </div>
-  </div>
+  <!-- 不要なフッターは完全撤去し、ファイル読込用タグのみ保持 -->
+  <input type="file" id="file-zip" accept=".zip,application/zip,application/x-zip-compressed" style="display:none;">
+  <input type="file" id="file-txts" accept=".txt,text/plain" multiple style="display:none;">
+  <input type="file" id="file-save-import" accept=".json,application/json" style="display:none;">
 </div>
 
 <div id="zukan-modal">
@@ -3573,9 +3623,8 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
         el.classList.add('read');
         if (!el.querySelector('.v-badge')) el.innerHTML += '<span class="v-badge">✓ 既読</span>';
 
-        // ★ 自動スクロール：次の節（無ければ現在の節）が視界中央に来るよう滑らかに移動
-        const nextEl = el.nextElementSibling || el;
-        nextEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        // ★ 読まれた節自身を中央に保つ（先走らず、次節の文頭を読み始めた時点で次節がスッと中央に移動する）
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
       updateUI(false);
       saveState();
@@ -4182,7 +4231,10 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
 
   const toggleDrawerState = (isOpen) => {
     drawer.classList.toggle('open', isOpen);
-    document.body.classList.toggle('drawer-open', drawer.classList.contains('open'));
+    const isD = drawer.classList.contains('open');
+    document.body.classList.toggle('drawer-open', isD);
+    updateMicBtn();
+    btnTts.textContent = ttsActive ? '⏹' : (isD ? '🔊' : '🔊 読み上げ');
   };
   document.getElementById('btn-bible').addEventListener('click', () => toggleDrawerState());
   document.getElementById('btn-close-bible').addEventListener('click', () => toggleDrawerState(false));
@@ -4447,9 +4499,14 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     }
   }, 2500);
 
-  const micLive = document.getElementById('mic-live');
+ const micLive = document.getElementById('mic-live');
   function updateMicBtn() {
-    btnMic.textContent = micActive ? '🎤 朗読: ON' : '🎤 朗読: OFF';
+    const isDrawer = document.body.classList.contains('drawer-open');
+    if (isDrawer) {
+      btnMic.textContent = micActive ? '🎤 ON' : '🎤';
+    } else {
+      btnMic.textContent = micActive ? '🎤 朗読: ON' : '🎤 朗読: OFF';
+    }
     btnMic.classList.toggle('mic-on', micActive);
     if (micLive) {
       micLive.style.display = micActive ? 'block' : 'none';
@@ -4495,7 +4552,8 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     currentUtterance = null;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     document.querySelectorAll('.verse-item.speaking').forEach(el => el.classList.remove('speaking'));
-    btnTts.textContent = '🔊 読み上げ';
+    const isD = document.body.classList.contains('drawer-open');
+    btnTts.textContent = isD ? '🔊' : '🔊 読み上げ';
     btnTts.classList.remove('active');
   }
 
@@ -4534,7 +4592,8 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     ttsPos = 0;
     if (ttsQueue.length === 0) return;
     ttsActive = true;
-    btnTts.textContent = '⏹ 停止';
+    const isD = document.body.classList.contains('drawer-open');
+    btnTts.textContent = isD ? '⏹' : '⏹ 停止';
     btnTts.classList.add('active');
     speakNext();
   }
