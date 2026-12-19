@@ -4338,7 +4338,7 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     reader.readAsText(file, 'utf-8');
   });
 
-// === マイク音声認識（デバッグログ付き） ===
+// === マイク音声認識 ===
   const btnMic = document.getElementById('btn-mic');
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null;
@@ -4346,58 +4346,34 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
   let isRecognizing = false;
   let restartTimer = null;
   let lastSessionTime = 0;
-
-  // --- デバッグ表示用オーバーレイ（テスト後削除可） ---
-  let dbgLastResultAt = 0;
-  let dbgLastResultLogAt = 0;
-  const dbgLogs = [];
-  const dbgBox = document.createElement('div');
-  dbgBox.style.cssText = [
-    'position:fixed', 'top:135px', 'left:8px', 'right:8px', 'z-index:9999',
-    'pointer-events:none', 'background:rgba(0,0,0,0.78)', 'color:#8fffa8',
-    'font:11px/1.35 monospace', 'padding:6px 8px', 'border-radius:6px',
-    'border:1px solid rgba(140,255,170,0.4)', 'white-space:pre-wrap',
-    'max-height:175px', 'overflow:hidden'
-  ].join(';');
-  const dbgStatusEl = document.createElement('div');
-  dbgStatusEl.style.cssText = 'color:#ffd97d; font-weight:bold; margin-bottom:3px;';
-  const dbgListEl = document.createElement('div');
-  dbgBox.appendChild(dbgStatusEl);
-  dbgBox.appendChild(dbgListEl);
-  document.body.appendChild(dbgBox);
-
-  function dbgLog(msg) {
-    const d = new Date();
-    const ts = `${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}.${Math.floor(d.getMilliseconds()/100)}`;
-    const line = `[${ts}] ${msg}`;
-    console.log('[MIC-DBG]', line);
-    dbgLogs.push(line);
-    if (dbgLogs.length > 9) dbgLogs.shift();
-    dbgListEl.textContent = dbgLogs.join('\n');
-  }
-
-  setInterval(() => {
-    dbgBox.style.display = micActive ? 'block' : 'none';
-    if (!micActive) return;
-    const now = Date.now();
-    const sinceSess = lastSessionTime ? ((now - lastSessionTime) / 1000).toFixed(1) : '-';
-    const sinceRes = dbgLastResultAt ? ((now - dbgLastResultAt) / 1000).toFixed(1) : '-';
-    dbgStatusEl.textContent =
-      `isRec:${isRecognizing ? 'TRUE' : 'false'} | rec:${rec ? '有' : '無'} | 最終反応:${sinceRes}s前 | Sess:${sinceSess}s前`;
-  }, 300);
-  // ------------------------------------------------
+  let sessionStartAt = 0;
+  let gotResultInSession = false;
 
   function scheduleMicRestart(delayMs) {
     if (!micActive) return;
     clearTimeout(restartTimer);
-    dbgLog(`scheduleRestart (${delayMs}ms)`);
     restartTimer = setTimeout(() => {
-      if (micActive && !isRecognizing) {
+      restartTimer = null;
+      if (micActive && !isRecognizing && !rec) {
         startRecognizer(false);
-      } else {
-        dbgLog(`restartスキップ active=${micActive} isRec=${isRecognizing}`);
       }
     }, delayMs);
+  }
+
+  function forceResetRecognizer(delayMs = 800) {
+    clearTimeout(restartTimer);
+    restartTimer = null;
+    const oldRec = rec;
+    rec = null;
+    isRecognizing = false;
+    gotResultInSession = false;
+    if (oldRec) {
+      try { oldRec.abort(); } catch (e) {}
+    }
+    if (micActive) {
+      lastSessionTime = Date.now();
+      scheduleMicRestart(delayMs);
+    }
   }
 
   function createRecognizer() {
@@ -4411,21 +4387,20 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     let lastErrorType = null;
 
     r.onstart = () => {
-      if (r !== rec) {
-        dbgLog('onstart(古いrecを無視)');
-        return;
-      }
+      if (r !== rec) return;
       isRecognizing = true;
       lastErrorType = null;
-      lastSessionTime = Date.now();
-      dbgLog(`onstart (iOS=${isIOS}, cont=${r.continuous})`);
+      const now = Date.now();
+      lastSessionTime = now;
+      sessionStartAt = now;
+      gotResultInSession = false;
     };
 
     r.onresult = (event) => {
       if (r !== rec) return;
-      lastSessionTime = Date.now();
-      dbgLastResultAt = lastSessionTime;
       const now = Date.now();
+      lastSessionTime = now;
+      gotResultInSession = true;
       if (now - lastSpeechAt > 20000) {
         speechFinalBuf = '';
         unmatchedFinalBuf = '';
@@ -4449,12 +4424,6 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
         }
       }
       speechInterimBuf = interim;
-
-      if (hasFinal || now - dbgLastResultLogAt > 1500) {
-        dbgLastResultLogAt = now;
-        const sample = (interim || event.results[event.results.length - 1]?.[0]?.transcript || '').slice(-10);
-        dbgLog(`onresult final=${hasFinal} "${sample}"`);
-      }
 
       const latestDisplay = (interim || event.results[event.results.length - 1]?.[0]?.transcript || '')
         .replace(/\s+/g, '');
@@ -4486,11 +4455,7 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     };
 
     r.onerror = (e) => {
-      if (r !== rec) {
-        dbgLog(`onerror(古いrec): ${e.error}`);
-        return;
-      }
-      dbgLog(`onerror: ${e.error}`);
+      if (r !== rec) return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         showToast('マイクが許可されませんでした（https:// または localhost でご利用ください）');
         micActive = false;
@@ -4504,11 +4469,7 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     };
 
     r.onend = () => {
-      if (r !== rec) {
-        dbgLog('onend(古いrecを無視)');
-        return;
-      }
-      dbgLog(`onend (err=${lastErrorType || 'none'})`);
+      if (r !== rec) return;
       isRecognizing = false;
       if (speechInterimBuf.trim()) {
         const nt = normalizeText(speechInterimBuf);
@@ -4519,7 +4480,8 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
       }
       rec = null;
       if (micActive) {
-        const delay = lastErrorType && lastErrorType !== 'no-speech' ? 600 : (isIOS ? 300 : 120);
+        const isCapErr = lastErrorType === 'audio-capture' || lastErrorType === 'aborted';
+        const delay = isCapErr ? 1000 : (lastErrorType && lastErrorType !== 'no-speech' ? 750 : (isIOS ? 550 : 150));
         scheduleMicRestart(delay);
       }
     };
@@ -4530,27 +4492,42 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
   function startRecognizer(isUserGesture) {
     if (!SpeechRec || !micActive) return;
     if (isRecognizing) return;
+    clearTimeout(restartTimer);
+    restartTimer = null;
     try {
       if (!rec) rec = createRecognizer();
-      lastSessionTime = Date.now();
-      dbgLog(`rec.start() user=${isUserGesture}`);
+      const now = Date.now();
+      lastSessionTime = now;
+      sessionStartAt = now;
+      gotResultInSession = false;
       rec.start();
     } catch (e) {
-      dbgLog(`start()例外: ${e.name || e.message}`);
       isRecognizing = false;
       rec = null;
-      if (micActive) scheduleMicRestart(500);
+      if (micActive) scheduleMicRestart(isIOS ? 800 : 500);
     }
   }
 
   setInterval(() => {
     if (!micActive) return;
-    if (!isRecognizing && Date.now() - lastSessionTime > 2000) {
-      dbgLog('監視タイマーで強制再起動');
-      rec = null;
-      startRecognizer(false);
+    if (restartTimer !== null) return; // 再起動予約中なら割り込まない
+    const now = Date.now();
+
+    if (!isRecognizing) {
+      // rec.start() 後に onstart が来ないまま 3.5秒経過した場合
+      if (now - lastSessionTime > 3500) {
+        forceResetRecognizer(isIOS ? 700 : 400);
+      }
+      return;
     }
-  }, 2500);
+
+    // isRecognizing === true のままハング（audio-capture 待ち等）している場合を救済
+    if (!gotResultInSession && now - sessionStartAt > 6500) {
+      forceResetRecognizer(800);
+    } else if (gotResultInSession && now - lastSessionTime > 12000) {
+      forceResetRecognizer(800);
+    }
+  }, 1500);
 
   const micLive = document.getElementById('mic-live');
   function updateMicBtn() {
@@ -4575,20 +4552,20 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     }
     micActive = !micActive;
     clearTimeout(restartTimer);
+    restartTimer = null;
     if (micActive) {
       speechFinalBuf = '';
       unmatchedFinalBuf = '';
       speechInterimBuf = '';
-      dbgLastResultAt = 0;
-      dbgLog('--- マイクON ---');
       rec = createRecognizer();
       startRecognizer(true);
     } else {
-      dbgLog('--- マイクOFF ---');
       isRecognizing = false;
+      gotResultInSession = false;
       cancelFallbackSearch();
-      try { if (rec) rec.stop(); } catch (e) {}
+      const oldRec = rec;
       rec = null;
+      try { if (oldRec) oldRec.abort(); } catch (e) {}
     }
     updateMicBtn();
   });
