@@ -136,15 +136,6 @@
   .verse-item.read .v-num { color: #6effcb; }
   .v-badge { font-size: 11px; color: #6effcb; margin-left: 6px; }
 
-  .drawer-foot {
-    padding: 8px 12px; border-top: 1px solid rgba(110, 190, 245, 0.2);
-    display: flex; flex-direction: column; gap: 7px; font-size: 12px;
-  }
-  .drawer-foot-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; width: 100%; }
-  .drawer-foot input[type="text"] {
-    flex: 1; background: #09182b; border: 1px solid #3c729e; color: #fff;
-    padding: 7px 9px; border-radius: 6px; font-size: 16px; min-width: 120px;
-  }
   .setup-box {
     background: rgba(24, 90, 130, 0.25); border: 1px solid rgba(108, 224, 255, 0.45);
     color: #d8f4ff; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.55;
@@ -1157,8 +1148,6 @@
       this.x = this.dir === 1 ? -220 : width + 220;
       this.y = height * this.yRatio;
       this.bubbleTimer = rand(0.5, 1.8);
-
-      this.isCloseupGiant = false;
       this.hasShadowCompanion = false;
 
       if (this.id === 'whale') {
@@ -2187,7 +2176,6 @@
       ctx.bezierCurveTo(s * 0.65, -s * 0.85, s * 0.85, -s * 0.15, s * 1.10, s * 0.25);
       const lobes = 6;
       for (let i = lobes - 1; i >= 0; i--) {
-        const xR = -s * 1.10 + (s * 2.20 * (i + 1)) / lobes;
         const xM = -s * 1.10 + (s * 2.20 * (i + 0.5)) / lobes;
         const xL = -s * 1.10 + (s * 2.20 * i) / lobes;
         const tipY = s * (0.38 - hop * 0.12);
@@ -3665,12 +3653,29 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
   }
 
   let lastReadCursorInChap = -1;
+  let isFocusLocked = false;
+  let allowGlobalSearch = false;
+  let consumedInterimLen = 0;
+  let lastLockedMatchAt = 0;
 
-  function getNextChapterKey(b, c) {
-    if (!BOOKS[b]) return null;
-    if (c < BOOKS[b].chapters) return b + '-' + (c + 1);
-    if (b + 1 < BOOKS.length) return (b + 1) + '-1';
-    return null;
+  function resetFocusMode(allowGlobal = false) {
+    isFocusLocked = false;
+    allowGlobalSearch = allowGlobal;
+    lastReadCursorInChap = -1;
+    speechFinalBuf = '';
+    unmatchedFinalBuf = '';
+    speechInterimBuf = '';
+    consumedInterimLen = 0;
+    lastLockedMatchAt = 0;
+    cancelFallbackSearch();
+  }
+
+  function consumeMatchedSpeechBuffer(currentInterimNormLen = 0) {
+    speechFinalBuf = '';
+    unmatchedFinalBuf = '';
+    consumedInterimLen = currentInterimNormLen;
+    lastLockedMatchAt = Date.now();
+    cancelFallbackSearch();
   }
 
   function syncActiveChapter(b, c) {
@@ -3738,34 +3743,23 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     return 0;
   }
 
-  function matchSingleChapterList(list, spoken, spokenSkel, allowExpectedRelaxed = true) {
+  function matchSingleChapterList(list, spoken, spokenSkel) {
     let expectedPos = list.findIndex(x => x.idx === lastReadCursorInChap);
     expectedPos = expectedPos >= 0 ? expectedPos + 1 : list.findIndex(x => save.readMask[x.idx] === 0);
 
-    let hitCount = 0;
-    let newCount = 0;
-
-    if (allowExpectedRelaxed && expectedPos >= 0) {
-      let pos = expectedPos;
-      for (let step = 0; step < 5 && pos < list.length; step++) {
-        const item = list[pos];
+    // ★ 未ロック時の期待位置チェック：最初に一致した1節のみで終了
+    if (expectedPos >= 0) {
+      for (let step = 0; step < 2 && expectedPos + step < list.length; step++) {
+        const item = list[expectedPos + step];
         const skelThresh = step === 0 ? 0.70 : 0.82;
         const score = calcVerseMatchScore(item, spoken, spokenSkel, true, step <= 1, skelThresh);
         if (score > 0) {
-          const wasUnread = save.readMask[item.idx] === 0;
           syncActiveChapter(item.b, item.c);
           lastReadCursorInChap = item.idx;
           markVerseRead(item.idx, 'マイク朗読');
-          hitCount++;
-          if (wasUnread) newCount++;
-          pos++;
-        } else if (step === 0 && hitCount === 0) {
-          pos++;
-        } else {
-          break;
+          return true;
         }
       }
-      if (hitCount > 0) return { hitCount, newCount };
     }
 
     let bestItem = null;
@@ -3783,25 +3777,22 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     }
 
     if (bestItem) {
-      const wasUnread = save.readMask[bestItem.idx] === 0;
       syncActiveChapter(bestItem.b, bestItem.c);
       lastReadCursorInChap = bestItem.idx;
       markVerseRead(bestItem.idx, 'マイク朗読');
-      hitCount++;
-      if (wasUnread) newCount++;
+      return true;
     }
 
-    return { hitCount, newCount };
+    return false;
   }
 
-  function getFocusGuardItems(curList, nextList) {
+  function getFocusGuardItems(curList) {
     const items = [];
     const curPos = curList.findIndex(x => x.idx === lastReadCursorInChap);
     if (curPos >= 0) {
       items.push(curList[curPos]);
       if (curList[curPos + 1]) items.push(curList[curPos + 1]);
       if (curList[curPos + 2]) items.push(curList[curPos + 2]);
-      if (curPos + 2 >= curList.length && nextList[0]) items.push(nextList[0]);
     } else {
       const firstUnread = curList.findIndex(x => save.readMask[x.idx] === 0);
       const base = firstUnread >= 0 ? firstUnread : 0;
@@ -3885,7 +3876,6 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
 
     let chapIdx = 0;
     let bestItem = null;
-    let bestPrevItem = null;
     let bestScore = 0;
 
     setSearchStatus('<span class="mini-spin"></span>');
@@ -3914,7 +3904,6 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
               if (score >= 0.80 && score > bestScore) {
                 bestScore = score;
                 bestItem = item;
-                bestPrevItem = null;
               }
             }
           }
@@ -3931,7 +3920,6 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
                 if (weighted > bestScore) {
                   bestScore = weighted;
                   bestItem = item;
-                  bestPrevItem = prevItem;
                 }
               }
             }
@@ -3948,15 +3936,23 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
         isFallbackSearching = false;
         lastFallbackEndAt = Date.now();
 
+        // ★ すでにロック済み、または全体探索が無効化されていたら結果を破棄
+        if (isFocusLocked || !allowGlobalSearch) {
+          pendingFallbackArgs = null;
+          setSearchStatus('');
+          return;
+        }
+
         if (bestItem) {
           pendingFallbackArgs = null;
-          unmatchedFinalBuf = '';
           lastFallbackLen = 0;
           setSearchStatus('');
           syncActiveChapter(bestItem.b, bestItem.c);
-          if (bestPrevItem) markVerseRead(bestPrevItem.idx, 'マイク朗読');
           lastReadCursorInChap = bestItem.idx;
-          markVerseRead(bestItem.idx, 'マイク朗読');
+          markVerseRead(bestItem.idx, 'マイク朗読'); // ★ 1節のみ既読にする
+          isFocusLocked = true;
+          allowGlobalSearch = false;
+          consumeMatchedSpeechBuffer(0);
         } else if (pendingFallbackArgs) {
           const nextArgs = pendingFallbackArgs;
           pendingFallbackArgs = null;
@@ -3975,54 +3971,117 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     requestAnimationFrame(() => setTimeout(processChunk, 0));
   }
 
-  function matchSpokenText(rawSpoken, allowFallback = true, isFinal = true) {
-    if (!hasFullData) return;
-    const repaired = repairBiblicalSpeechText(rawSpoken);
-    const spoken = normalizeText(repaired);
-    if (spoken.length < 3) return;
-    const spokenSkel = toKanaSkeleton(spoken);
-
+  // ★ ロック後：同じ章内の前後2節のみを探索し、最も近い1節だけ既読にする（章またぎなし）
+  function matchInLockedWindow(spoken, spokenSkel) {
     const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
-    const curRes = matchSingleChapterList(curList, spoken, spokenSkel, true);
-    if (curRes.hitCount > 0) unmatchedFinalBuf = '';
-    if (curRes.newCount > 0) {
-      cancelFallbackSearch();
-      return;
+    if (curList.length === 0) return false;
+
+    let curPos = curList.findIndex(x => x.idx === lastReadCursorInChap);
+    if (curPos < 0) {
+      curPos = curList.findIndex(x => save.readMask[x.idx] === 0);
+      if (curPos < 0) curPos = 0;
     }
 
-    const nextKey = getNextChapterKey(save.bookIdx, save.chap);
-    const nextList = nextKey ? (chapterMap.get(nextKey) || []) : [];
-    if (nextList.length > 0) {
-      const curPos = curList.findIndex(x => x.idx === lastReadCursorInChap);
-      const nearEnd = curList.length === 0 || (curPos >= 0 && curPos >= curList.length - 2) || curList.every(x => save.readMask[x.idx] === 1);
-      const nextRes = matchSingleChapterList(nextList, spoken, spokenSkel, nearEnd);
-      if (nextRes.hitCount > 0) unmatchedFinalBuf = '';
-      if (nextRes.newCount > 0) {
-        cancelFallbackSearch();
-        return;
+    const minIdx = Math.max(0, curPos - 2);
+    const maxIdx = Math.min(curList.length - 1, curPos + 2);
+
+    // 確定直後(4秒以内)に前節の後半を読み続けている場合の先走り抑止用
+    const justMatched = (Date.now() - lastLockedMatchAt) < 4000;
+    const curScore = justMatched
+      ? calcVerseMatchScore(curList[curPos], spoken, spokenSkel, true, true, 0.70)
+      : 0;
+
+    let bestItem = null;
+    let bestDist = Infinity;
+    let bestDirOrder = Infinity;
+    let bestScore = 0;
+
+    for (let i = minIdx; i <= maxIdx; i++) {
+      if (i === curPos) continue;
+      const item = curList[i];
+      const isImmediateNext = (i === curPos + 1);
+      // 閾値は 0.56 / 0.48 / 0.42 を維持
+      const score = calcVerseMatchScore(item, spoken, spokenSkel, true, isImmediateNext, 0.70);
+      if (score <= 0) continue;
+
+      if (justMatched && curScore > 0 && score <= curScore + 0.05) {
+        continue;
+      }
+
+      const dist = Math.abs(i - curPos);
+      const dirOrder = i > curPos ? 0 : 1; // 同距離なら順方向(+側)を優先
+      if (
+        dist < bestDist ||
+        (dist === bestDist && dirOrder < bestDirOrder) ||
+        (dist === bestDist && dirOrder === bestDirOrder && score > bestScore)
+      ) {
+        bestItem = item;
+        bestDist = dist;
+        bestDirOrder = dirOrder;
+        bestScore = score;
       }
     }
 
-    const normInterimLen = normalizeText(speechInterimBuf).length;
-    const triggerLen = Math.max(isFinal ? spoken.length : 0, unmatchedFinalBuf.length + normInterimLen);
+    if (bestItem) {
+      lastReadCursorInChap = bestItem.idx;
+      markVerseRead(bestItem.idx, 'マイク朗読');
+      return true;
+    }
+    return false;
+  }
+
+  function matchSpokenText(rawSpoken, allowFallback = true, isFinal = true, currentInterimNormLen = 0) {
+    if (!hasFullData) return false;
+    const repaired = repairBiblicalSpeechText(rawSpoken);
+    const spoken = normalizeText(repaired);
+    if (spoken.length < 3) return false;
+    const spokenSkel = toKanaSkeleton(spoken);
+
+    // ★ 1. ロック済み：同章内の前後2節のみを判定（章またぎ・全体探索なし）
+    if (isFocusLocked) {
+      if (matchInLockedWindow(spoken, spokenSkel)) {
+        consumeMatchedSpeechBuffer(currentInterimNormLen);
+        return true;
+      }
+      return false;
+    }
+
+   // ★ 2. 未ロック（最初の1節）：現在の章内を探索（次章への探索はしない）
+    const curList = chapterMap.get(save.bookIdx + '-' + save.chap) || [];
+    if (matchSingleChapterList(curList, spoken, spokenSkel)) {
+      isFocusLocked = true;
+      allowGlobalSearch = false;
+      consumeMatchedSpeechBuffer(currentInterimNormLen);
+      return true;
+    }
+
+    // ★ 3. 書・章の手動切替後は選択章内のみ探索するためここで終了
+    if (!allowGlobalSearch) {
+      return false;
+    }
+
+    // ★ 4. マイク手動ON直後の未ロック時のみ、聖書全体を探索
+    const unusedInterimLen = Math.max(0, normalizeText(speechInterimBuf).length - consumedInterimLen);
+    const triggerLen = Math.max(isFinal ? spoken.length : 0, unmatchedFinalBuf.length + unusedInterimLen);
 
     if (allowFallback && triggerLen >= 20) {
       const recentSpoken = spoken.slice(-32);
       const recentSkel = spokenSkel.slice(-32);
       const latestChunk = spoken.slice(-10);
-      const guardItems = getFocusGuardItems(curList, nextList);
+      const guardItems = getFocusGuardItems(curList);
 
       if (!hasRecentMatch(guardItems, recentSpoken, recentSkel, latestChunk)) {
         if (isFallbackSearching) {
           if (isFinal) pendingFallbackArgs = { spoken, spokenSkel, triggerLen };
-          return;
+          return false;
         }
         if (!isFinal && (Date.now() - lastFallbackEndAt < 700 || triggerLen < lastFallbackLen + 8)) {
-          return;
+          return false;
         }
         startFallbackSearch(spoken, spokenSkel, triggerLen);
       }
     }
+    return false;
   }
 
   // === 図鑑UI管理 ===
@@ -4217,14 +4276,12 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
 
   selBook.addEventListener('change', () => {
     save.bookIdx = Number(selBook.value); save.chap = 1;
-    lastReadCursorInChap = -1; speechFinalBuf = ''; unmatchedFinalBuf = ''; speechInterimBuf = '';
-    cancelFallbackSearch();
+    resetFocusMode(false); // ★ 章内限定で探索再開（全体探索はしない）
     populateChapters(); renderVerses(false); saveState();
   });
   selChap.addEventListener('change', () => {
     save.chap = Number(selChap.value);
-    lastReadCursorInChap = -1; speechFinalBuf = ''; unmatchedFinalBuf = ''; speechInterimBuf = '';
-    cancelFallbackSearch();
+    resetFocusMode(false); // ★ 章内限定で探索再開（全体探索はしない）
     renderVerses(false); saveState();
   });
 
@@ -4395,7 +4452,7 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     restartTimer = setTimeout(() => {
       restartTimer = null;
       if (micActive && !isRecognizing && !rec) {
-        startRecognizer(false);
+        startRecognizer();
       }
     }, delayMs);
   }
@@ -4427,10 +4484,11 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
 
     let lastErrorType = null;
 
-    r.onstart = () => {
+   r.onstart = () => {
       if (r !== rec) return;
       isRecognizing = true;
       lastErrorType = null;
+      consumedInterimLen = 0; // ★ 自動再接続時はinterimオフセットのみリセット（ロック状態は維持）
       const now = Date.now();
       lastSessionTime = now;
       sessionStartAt = now;
@@ -4465,6 +4523,7 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
           interim += t;
         }
       }
+      if (hasFinal) consumedInterimLen = 0; // ★ 確定文が来たらinterimオフセットをリセット
       speechInterimBuf = interim;
 
       const latestDisplay = (interim || event.results[event.results.length - 1]?.[0]?.transcript || '')
@@ -4475,22 +4534,28 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
         for (const j of jellies) j.glow = Math.max(j.glow, 0.45);
       }
 
-      const normInterim = normalizeText(speechInterimBuf);
-      const combined = speechFinalBuf + normInterim;
+      const normInterimFull = normalizeText(speechInterimBuf);
+      const unusedInterim = normInterimFull.slice(consumedInterimLen);
+      const combined = speechFinalBuf + unusedInterim;
       const tried = new Set();
+      let matchedInEvent = false;
       if (combined.length >= 3) {
         tried.add(combined);
-        matchSpokenText(combined, true, hasFinal);
+        matchedInEvent = matchSpokenText(combined, true, hasFinal, normInterimFull.length);
       }
       const latestRes = event.results[event.results.length - 1];
-      if (latestRes && latestRes.length > 1) {
+      if (!matchedInEvent && latestRes && latestRes.length > 1) {
         for (let a = 1; a < latestRes.length; a++) {
           const alt = latestRes[a].transcript;
           if (!alt || !alt.trim()) continue;
-          const altCombined = speechFinalBuf + normalizeText(alt);
+          const normAlt = normalizeText(alt);
+          const altPart = latestRes.isFinal ? normAlt : normAlt.slice(consumedInterimLen);
+          const altCombined = speechFinalBuf + altPart;
           if (!tried.has(altCombined)) {
             tried.add(altCombined);
-            matchSpokenText(altCombined, false);
+            if (matchSpokenText(altCombined, false, latestRes.isFinal, normInterimFull.length)) {
+              break; // ★ 1節確定したら他候補で追加判定しない
+            }
           }
         }
       }
@@ -4517,11 +4582,17 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
       if (r !== rec) return;
       isRecognizing = false;
       if (speechInterimBuf.trim()) {
-        const nt = normalizeText(speechInterimBuf);
-        speechFinalBuf = (speechFinalBuf + nt).slice(-240);
-        unmatchedFinalBuf = (unmatchedFinalBuf + nt).slice(-240);
+        // ★ すでに消費済みのinterim分を除いた残りだけを渡す
+        const nt = normalizeText(speechInterimBuf).slice(consumedInterimLen);
+        consumedInterimLen = 0;
         speechInterimBuf = '';
-        matchSpokenText(speechFinalBuf);
+        if (nt) {
+          speechFinalBuf = (speechFinalBuf + nt).slice(-240);
+          unmatchedFinalBuf = (unmatchedFinalBuf + nt).slice(-240);
+          matchSpokenText(speechFinalBuf, true, true, 0);
+        }
+      } else {
+        consumedInterimLen = 0;
       }
       rec = null;
       if (micActive) {
@@ -4534,7 +4605,7 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     return r;
   }
 
-  function startRecognizer(isUserGesture) {
+  function startRecognizer() {
     if (!SpeechRec || !micActive) return;
     if (isRecognizing) return;
     clearTimeout(restartTimer);
@@ -4596,11 +4667,9 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     clearTimeout(restartTimer);
     restartTimer = null;
     if (micActive) {
-      speechFinalBuf = '';
-      unmatchedFinalBuf = '';
-      speechInterimBuf = '';
+      resetFocusMode(true); // ★ 手動でマイクをONにした時のみ全体探索を許可して開始
       rec = createRecognizer();
-      startRecognizer(true);
+      startRecognizer();
     } else {
       isRecognizing = false;
       gotResultInSession = false;
@@ -4787,7 +4856,7 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
   });
 
   // === 固定36スロット豪華庭園（事前計算データを使用し軽量描画）＆真珠 ===
-  function drawGardenAndPearls(time, progress) {
+  function drawGardenAndPearls(time) {
     const gardenSteps = Math.floor(readCount / 100);
     const pearlCount = Math.floor((readCount % 100) / 10);
 
@@ -5054,7 +5123,7 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     ctx.lineTo(width, height); ctx.closePath(); ctx.fill();
 
     // 5. 固定36スロット豪華庭園＆真珠
-    drawGardenAndPearls(time, progress);
+    drawGardenAndPearls(time);
 
     // 6. 海底ゲストレイヤー
     for (const g of activeGuests) {
