@@ -3572,6 +3572,11 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
         for (let k = 0; k < 6; k++) planktons.push(new Plankton(rand(width * 0.25, width * 0.75), rand(height * 0.15, height * 0.45), true));
       }
 
+      if (chapterJustCompleted && b === save.bookIdx) {
+        const chapOpt = selChap.options[c - 1];
+        if (chapOpt && !chapOpt.textContent.endsWith(' ★')) chapOpt.textContent += ' ★';
+      }
+
       if (bookJustCompleted) {
         const bookOpt = selBook.options[b];
         if (bookOpt && !bookOpt.textContent.endsWith(' ★')) bookOpt.textContent += ' ★';
@@ -4223,7 +4228,8 @@ if (!isNew && verseIdx === lastEffectVerseIdx && now - lastEffectAt < 1800) {
     for (let c = 1; c <= maxC; c++) {
       const opt = document.createElement('option');
       opt.value = c;
-      opt.textContent = BOOKS[save.bookIdx].name === '詩編' ? `${c} 編` : `${c} 章`;
+     const doneTag = (hasFullData && completedChapters.has(save.bookIdx + '-' + c)) ? ' ★' : '';
+      opt.textContent = (BOOKS[save.bookIdx].name === '詩編' ? `${c} 編` : `${c} 章`) + doneTag;
       selChap.appendChild(opt);
     }
     if (save.chap > maxC) save.chap = 1;
